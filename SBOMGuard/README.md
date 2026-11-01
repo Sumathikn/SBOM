@@ -4,8 +4,7 @@
 
 > **MCA Major Project — Cybersecurity & DevSecOps Platform**  
 > **Chanakya University** | Sep 2026 – Nov 2026  
-> **Milestone:** Week 6 Production-Ready Enterprise Platform  
-
+ 
 [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![Database](https://img.shields.io/badge/database-PostgreSQL%2016-336791.svg)](https://www.postgresql.org/)
 [![Cache](https://img.shields.io/badge/cache-Redis%207-DC382D.svg)](https://redis.io/)
