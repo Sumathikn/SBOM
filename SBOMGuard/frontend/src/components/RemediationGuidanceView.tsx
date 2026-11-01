@@ -12,7 +12,7 @@ import {
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
-import { ScanResult, RemediationGuidance, ManifestPatchResult } from "../types";
+import { ScanResult, RemediationGuidance, PatchResult } from "../types";
 import { api } from "../services/api";
 import { FixPRModal } from "./FixPRModal";
 
@@ -32,7 +32,7 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
   // PR Workbench state
   const [manifestFilename, setManifestFilename] = useState("requirements.txt");
   const [manifestText, setManifestText] = useState("");
-  const [patchResult, setPatchResult] = useState<ManifestPatchResult | null>(null);
+  const [patchResult, setPatchResult] = useState<PatchResult | null>(null);
   const [showPRModal, setShowPRModal] = useState(false);
   const [generatingPatch, setGeneratingPatch] = useState(false);
 
@@ -47,7 +47,10 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
     setError(null);
     try {
       const data = await api.getRemediationPlan(scanId);
-      setGuidanceList(data.guidances || []);
+      const list = Array.isArray(data)
+        ? data
+        : ((data as any)?.guidances || (data as any)?.data || []);
+      setGuidanceList(list);
     } catch (err: any) {
       setError(err?.response?.data?.detail || err.message || "Failed to load remediation guidance");
       setGuidanceList([]);
@@ -63,8 +66,16 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
   };
 
   const handleGeneratePR = async () => {
-    if (!selectedScanId || !manifestText) {
-      alert("Please enter manifest content to generate a patch.");
+    if (!selectedScanId) {
+      alert("Please select a target audit scan first.");
+      return;
+    }
+    if (!manifestText.trim()) {
+      alert("Please enter or paste your manifest file content (e.g. requirements.txt or package.json).");
+      return;
+    }
+    if (guidanceList.length === 0) {
+      alert("The selected audit scan has 0 vulnerable components. There are no remediation recommendations to patch. Please select a scan that has vulnerabilities.");
       return;
     }
     setGeneratingPatch(true);
@@ -297,20 +308,38 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
               type="text"
               value={manifestFilename}
               onChange={(e) => setManifestFilename(e.target.value)}
+              placeholder="e.g. requirements.txt or package.json"
               className="w-full bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-white px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700"
             />
           </div>
           <div className="md:col-span-3 flex justify-end items-end pt-5">
             <button
               onClick={handleGeneratePR}
-              disabled={generatingPatch}
-              className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs transition flex items-center gap-2 shadow-lg shadow-purple-500/20 disabled:opacity-50 cursor-pointer"
+              disabled={generatingPatch || guidanceList.length === 0}
+              title={guidanceList.length === 0 ? "Select a scan with vulnerable dependencies to generate a patch" : "Generate unified diff patch"}
+              className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs transition flex items-center gap-2 shadow-lg shadow-purple-500/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               <GitPullRequest className="w-4 h-4" />
               {generatingPatch ? "Generating Unified Diff..." : "Generate Pull Request Patch"}
             </button>
           </div>
         </div>
+
+        {guidanceList.length === 0 ? (
+          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>Target scan has 0 vulnerable components. To generate an automated PR patch, select an audit scan that contains vulnerabilities from the scan selector above.</span>
+          </div>
+        ) : (
+          <div className="p-3 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/50 text-xs text-slate-700 dark:text-slate-300 flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-purple-700 dark:text-purple-300">Vulnerable packages detected for upgrade:</span>
+            {guidanceList.map((g, i) => (
+              <span key={i} className="font-mono text-[11px] px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800/70 text-purple-900 dark:text-purple-200">
+                {g.component_name} (v{g.current_version} &rarr; v{g.recommended_version})
+              </span>
+            ))}
+          </div>
+        )}
 
         <textarea
           rows={5}

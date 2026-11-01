@@ -306,8 +306,8 @@ export const DiffVisualizerView: React.FC<DiffProps> = ({ sboms }) => {
                                 {vc.is_direct ? "DIRECT" : "TRANSITIVE"}
                               </span>
                             </td>
-                            <td className="py-3 px-4 text-slate-600 dark:text-slate-400">v{vc.version_a}</td>
-                            <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-200">v{vc.version_b}</td>
+                            <td className="py-3 px-4 text-slate-600 dark:text-slate-400">v{vc.version_before || vc.version_a}</td>
+                            <td className="py-3 px-4 font-bold text-slate-900 dark:text-slate-200">v{vc.version_after || vc.version_b}</td>
                             <td className="py-3 px-4">
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${

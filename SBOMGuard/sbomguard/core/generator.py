@@ -54,7 +54,7 @@ class SBOMGenerator:
         if manifest_type is None:
             raise ValueError(
                 f"Unsupported manifest file: '{filename}'. "
-                f"Supported: requirements.txt, package.json, pom.xml, go.mod, Gemfile.lock"
+                f"Supported: requirements.txt, package.json, pom.xml"
             )
 
         # 2. Parse components

@@ -48,7 +48,8 @@ export const api = {
       method: "POST",
       body: formData,
     });
-    return handleResponse<any>(res);
+    const data = await handleResponse<{ status: string; data: any }>(res);
+    return data.data;
   },
 
   async listSBOMs(): Promise<SBOM[]> {
@@ -132,5 +133,13 @@ export const api = {
     });
     const data = await handleResponse<{ status: string; data: PatchResult }>(res);
     return data.data;
+  },
+
+  async generateManifestPatch(
+    scanId: string,
+    filename: string,
+    manifestContent: string
+  ): Promise<PatchResult> {
+    return this.generatePatch(manifestContent, filename, scanId);
   },
 };

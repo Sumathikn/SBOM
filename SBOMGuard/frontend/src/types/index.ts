@@ -61,6 +61,7 @@ export interface SBOM {
   quality_score: number;
   created_at: string;
   components?: Component[];
+  raw_document?: any;
 }
 
 export interface ScanResult {
@@ -136,6 +137,8 @@ export interface VersionChange {
   purl_after?: string;
   version_before: string;
   version_after: string;
+  version_a?: string;
+  version_b?: string;
   is_direct?: boolean;
   depth?: number;
   drift_type: "major" | "minor" | "patch" | "unknown";
@@ -205,3 +208,6 @@ export interface PatchResult {
   pr_title: string;
   pr_body: string;
 }
+
+export type ManifestPatchResult = PatchResult;
+
