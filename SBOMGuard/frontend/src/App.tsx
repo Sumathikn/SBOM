@@ -7,6 +7,7 @@ import { SBOMRepositoryView } from "./components/SBOMRepositoryView";
 import { ScanAuditView } from "./components/ScanAuditView";
 import { DiffVisualizerView } from "./components/DiffVisualizerView";
 import { RemediationGuidanceView } from "./components/RemediationGuidanceView";
+import { SecurityInsightsView } from "./components/SecurityInsightsView";
 import { DashboardStats, SBOM, ScanResult } from "./types";
 import { api } from "./services/api";
 
@@ -121,6 +122,14 @@ export const App: React.FC = () => {
           )}
 
           {activeView === "diff" && <DiffVisualizerView sboms={sboms} />}
+
+          {activeView === "insights" && (
+            <SecurityInsightsView
+              stats={stats}
+              scans={scans}
+              onNavigate={setActiveView}
+            />
+          )}
 
           {activeView === "remediation" && (
             <RemediationGuidanceView scans={scans} />

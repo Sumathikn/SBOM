@@ -82,6 +82,7 @@ class RiskScorer:
         return RiskAssessment(
             component_name=component["name"],
             component_version=component["version"],
+            ecosystem=component.get("ecosystem", "unknown") or "unknown",
             risk_level=risk_level,
             risk_score=round(risk_score, 1),
             vulnerability_count=len(vulns),

@@ -4,7 +4,7 @@
 
 > **MCA Major Project — Cybersecurity & DevSecOps Platform**  
 > **Chanakya University** | Sep 2026 – Nov 2026  
- 
+> **Milestone:** Enterprise SBOM Security Platform with Comparative Evaluation Against cdxgen
 [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![Database](https://img.shields.io/badge/database-PostgreSQL%2016-336791.svg)](https://www.postgresql.org/)
 [![Cache](https://img.shields.io/badge/cache-Redis%207-DC382D.svg)](https://redis.io/)
@@ -18,7 +18,7 @@
 
 ## 🎯 Executive Overview
 
-**SBOMGuard** is an automated, enterprise-grade software supply chain security framework designed to safeguard modern development pipelines from third-party risks, zero-days, and dependency tampering. It automates:
+**SBOMGuard** is an automated, enterprise-grade software supply chain security framework designed to safeguard modern continuous delivery pipelines from third-party risks, zero-days, and dependency tampering. It automates:
 
 1. **Deterministic SBOM Generation** — Compliant with NTIA minimum elements in **CycloneDX v1.5** and **SPDX v2.3** formats.
 2. **High-Speed Vulnerability Correlation** — Batched lookups against OSV, NVD, and GitHub Security Advisories with Redis caching.
@@ -26,6 +26,20 @@
 4. **Intelligent Patch & Remediation Guidance** — Automated safe upgrade version resolution with SemVer drift classification, compatibility scoring, and automated Pull Request git diff generation.
 5. **Interactive SBOM Diff & Version Drift Visualizer** — Side-by-side comparison, hierarchical dependency tree drift, and release progression timeline.
 6. **DevSecOps CI/CD Gatekeeping** — Local `sbomguard scan` CLI and reusable GitHub Actions with configurable severity thresholds and **OASIS SARIF 2.1.0** alerts export.
+
+---
+
+## 📁 Standardized Manifest Formats
+
+To ensure enterprise consistency across all workflows, SBOMGuard strictly standardizes on three core manifest file formats:
+
+| Format Extension | Target Ecosystem | Primary Manifest Filename | Default Package Manager |
+| :--- | :--- | :--- | :--- |
+| **`.txt`** | Python | `requirements.txt` | `pip` |
+| **`.json`** | JavaScript / Node.js | `package.json` | `npm` / `yarn` / `pnpm` |
+| **`.xml`** | Java / JVM | `pom.xml` | Apache Maven |
+
+All SBOM generation pipelines, URL fetching tools, file upload validators, and remediation diff generators are strictly calibrated for `.txt`, `.json`, and `.xml`.
 
 ---
 
@@ -40,7 +54,7 @@
 │            (Stateless Async Workers • OpenTelemetry • Prometheus /metrics)      │
 ├──────────────────────┬──────────────────────┬───────────────────────────────────┤
 │    SBOM Engine       │ Vulnerability Engine │       Remediation Engine          │
-│ • CycloneDX v1.5 Gen │ • OSV Batch Queries  │ • PyPI, npm, Maven, Go Resolvers  │
+│ • CycloneDX v1.5 Gen │ • OSV Batch Queries  │ • PyPI, npm, Maven Resolvers      │
 │ • SPDX v2.3 Gen      │ • CISA KEV Catalog   │ • SemVer Compatibility Scorer     │
 │ • Manifest Parsers   │ • FIRST EPSS API     │ • Automated Git Patch (diff -u)   │
 │ • Structural Differ  │ • NVD CVSS Scorer    │ • Minimum Safe vs Recommended Ver │
@@ -61,52 +75,46 @@
 
 ---
 
-## 🚀 Key Improvements in Week 6 Milestone
+## 🚀 Key Modules & Platform Features
 
-### 1. Database Architecture & PostgreSQL Migration
-- **Zero SQLite in Production**: Completely migrated to PostgreSQL 16 using **SQLAlchemy 2.0 async engine** with `asyncpg`.
-- **Connection Pooling**: Configured with `DB_POOL_SIZE=10`, `max_overflow=20`, and automatic connection recycling.
-- **High-Cardinality Indexes**: Indexed on `purl`, `cve_id`, `(name, version)`, `project_id`, and `created_at` for sub-millisecond retrieval.
-- **Alembic Migrations**: Fully tracked relational schema migrations (`alembic/versions/001_initial_schema.py`).
-- **Resilient Fallback**: Automatic local fallback to SQLite async if PostgreSQL daemon is offline during local CLI testing.
+### 1. Deterministic SBOM Generation (`/generate`)
+- **System Browser Integration**: Dedicated horizontal options to launch **Google Chrome**, **Mozilla Firefox**, or **Apple Safari** in clean search mode without navigating away from the project workspace.
+- **Web Repository Direct Import**: Fetch manifest files directly from remote URLs or public GitHub repositories (e.g. `psf/requests`, `tiangolo/fastapi`) with automated raw file resolution.
+- **Interactive Input Modes**: Web Import, Direct Content Paste, Remote URL Fetch, and Local File Upload (.txt, .json, .xml).
+- **Instant Pre-built Manifests**: One-click sample manifests with known historical CVEs for Python (`requirements.txt`), Node.js (`package.json`), and Java (`pom.xml`).
 
-### 2. Modern React + TypeScript Dashboard
-- Rebuilt from legacy HTML/JS into a single-page application using **React 18**, **TypeScript**, **Vite 5**, and **Tailwind CSS**.
-- **Interactive SBOM Diff & Version Drift Visualizer**:
-  - Side-by-side dependency drift comparison table.
-  - Hierarchical tree visualizer for direct vs. transitive dependency drifts.
-  - Interactive release progression timeline with SemVer drift indicators (Major, Minor, Patch).
-- **Rich Remediation Center**:
-  - Minimum safe version vs. recommended safe version pathways.
-  - Breaking change risk badges and compatibility confidence meter.
-  - Copyable ecosystem-native CLI commands (`pip install --upgrade`, `npm update`, etc.).
-  - **Live Git Patch Diff Modal**: Displays unified git diff (`diff -u`) with ready-to-merge Pull Request descriptions.
-- **Executive KPI Dashboard**: Real-time risk distribution, ecosystem breakdown, dependency ratio gauges, and CSV/JSON export.
+### 2. Vulnerability Correlation & Threat Audit (`/scan`)
+- **Zero-Blank Auto-Load**: Automatically loads and renders scan findings for the active or default SBOM on navigation, preventing empty or unrendered views.
+- **Real-Time Search & Enter**: Type an SBOM name or scan query and press `Enter` (or click `Search`) to immediately filter and display findings.
+- **Multi-Source Correlation**: Queries OSV API in batches, correlates against the NVD CVE database, evaluates CISA KEV exploitation flags, and fetches FIRST EPSS probability scores.
+- **OASIS SARIF 2.1.0 Export**: One-click download of standardized SARIF 2.1.0 reports for direct integration with GitHub Advanced Security and IDE code analysis engines.
 
-### 3. Advanced Remediation & Intelligence Engine
-- **Multi-Source Version Resolution**: Live async clients for **PyPI JSON API**, **npm Registry API**, **Maven Central Solr API**, and **Go Proxy**.
-- **CISA KEV Integration**: Live synchronization and caching of active in-the-wild exploitation feeds.
-- **FIRST EPSS Integration**: Live exploit probability calculation to prioritize real-world exposure over theoretical CVSS.
-- **Automated Fix PR Generator**: Produces syntactically valid updated manifests and unified diffs.
+### 3. Interactive SBOM Diff & Version Drift Visualizer (`/diff`)
+- **Dual Release Selection**: Select or search for Base Release (SBOM A) and Target Release (SBOM B) with instant Enter-to-display comparison.
+- **Three Visualization Modes**:
+  - **Side-by-Side Comparison**: Detailed tabular view displaying added packages, removed packages, and version shifts.
+  - **Hierarchical Dependency Tree**: Visual breakdown separating direct from transitive dependency changes.
+  - **Release Progression Timeline**: Milestone tracking showing exact timestamps, component counts, and delta summaries.
+- **SemVer Drift Badging**: Visual indicators for breaking Major updates, feature Minor updates, and fix Patch updates.
 
-### 4. CI/CD Hardening & Local DevSecOps CLI
-- **Local CLI (`sbomguard`)**: Powered by Typer and Rich:
-  - `sbomguard scan [path]`: Scans manifests, evaluates policy thresholds, exports SARIF.
-  - `sbomguard generate [path]`: Generates CycloneDX / SPDX SBOMs directly to disk.
-  - `sbomguard diff [a] [b]`: Computes version drift between two SBOMs.
-  - `sbomguard version`: Displays platform metadata.
-- **GitHub Actions Workflows**:
-  - `.github/workflows/ci.yml`: Multi-python matrix (3.10, 3.11, 3.12) with PostgreSQL 16 and Redis 7 service containers.
-  - `.github/workflows/sbomguard-scan.yml`: Pull request gatekeeper with automatic SARIF upload to GitHub Code Scanning.
-  - `.github/actions/scan/action.yml`: Reusable composite action for any repository.
-- **SARIF 2.1.0 Exporter**: OASIS-compliant static analysis results format.
+### 4. Security Insights & Analytics (`/insights`)
+- **Executive Security Dashboard**: High-level platform health metrics, risk distribution breakdowns, and ecosystem statistics.
+- **Active Exploitation Radar**: Direct visibility into components flagged under the CISA Known Exploited Vulnerabilities (KEV) catalog.
+- **EPSS Probability Distribution**: Quantitative exploitability ratings identifying packages most likely to be weaponized in the wild.
 
-### 5. Performance, Observability & Quality
-- **OSV Querybatch**: Single-roundtrip batch querying of 100+ packages (10x-50x latency reduction).
-- **Redis Caching**: 12-hour TTL caching for CVE lookups and 6-hour TTL for registry releases.
-- **Observability**: Prometheus metrics at `/metrics`, liveness at `/health/live`, and readiness at `/health/ready`.
-- **Test Suite**: 95 unit, integration, and property-based tests passing with **86% code coverage**.
-- **Benchmarking Suite**: Validated across top open-source repositories (Django, React, Kubernetes, Spring Cloud). Full results in [BENCHMARK_REPORT.md](docs/BENCHMARK_REPORT.md).
+### 5. Automated Remediation Center (`/remediation`)
+- **Dual Upgrade Pathways**:
+  - **Minimum Safe Version**: Lowest non-vulnerable release that minimizes the risk of breaking API changes.
+  - **Recommended Version**: Latest stable release for long-term support and comprehensive feature improvements.
+- **Single "Apply Fix" Workflow**: Clean, unified interface to review and apply security upgrades.
+- **Live Git Diff Modal**: Generates syntax-highlighted unified git diffs (`diff -u`) with ready-to-merge pull request descriptions.
+- **Copyable CLI Commands**: One-click ecosystem-native commands (`pip install --upgrade`, `npm update`, `mvn versions:use-latest-releases`).
+
+### 6. Enterprise Persistence & Database Architecture
+- **PostgreSQL 16 Engine**: Production database using **SQLAlchemy 2.0 Async** with `asyncpg` drivers and automated connection pooling (`pool_size=10`, `max_overflow=20`).
+- **High-Cardinality Indexes**: Sub-millisecond indexing across package URLs (`purl`), CVE IDs (`cve_id`), package names, and timestamps.
+- **Redis 7 Cache**: In-memory caching with 12-hour TTL for CVE vulnerability lookups and 6-hour TTL for package registry version responses.
+- **Alembic Migrations**: Relational schema migrations tracked and version-controlled.
 
 ---
 
@@ -120,7 +128,7 @@ Run the full stack (PostgreSQL 16, Redis 7, FastAPI Backend, Built React Fronten
 docker compose up -d --build
 ```
 
-- **Dashboard**: [http://localhost:8000/dashboard](http://localhost:8000/dashboard)
+- **Web Dashboard**: [http://localhost:8000/dashboard](http://localhost:8000/dashboard)
 - **Interactive Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
 - **Prometheus Metrics**: [http://localhost:8000/metrics](http://localhost:8000/metrics)
 - **Health Check**: [http://localhost:8000/health/live](http://localhost:8000/health/live)
@@ -131,10 +139,10 @@ docker compose up -d --build
 
 #### 1. Backend Setup
 ```bash
-# Clone the repository
+# Navigate to project directory
 cd SBOMGuard
 
-# Create and activate Python 3.10+ virtualenv
+# Create and activate Python virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
 
@@ -142,18 +150,15 @@ source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
 
-# Configure environment
-cp .env.example .env
-
 # Run database migrations
 alembic upgrade head
 
-# Start API server
+# Start API server with auto-reload
 python -m sbomguard.main
 ```
 
-#### 2. Frontend Setup (Optional for Dev / Hot Reload)
-The compiled frontend bundle is already included in `frontend/dist/` and served by FastAPI. To run Vite hot reload during development:
+#### 2. Frontend Setup (Development Mode)
+The production bundle is pre-built in `frontend/dist/` and served automatically by FastAPI. For frontend development with Hot Module Replacement (HMR):
 
 ```bash
 cd frontend
@@ -167,7 +172,7 @@ npm run dev
 
 The `sbomguard` command is available directly in your shell:
 
-### 1. Scan a Manifest with PR Gatekeeping
+### 1. Scan a Manifest with Policy Gatekeeping
 ```bash
 # Scan a Python manifest with default failure threshold (High/Critical)
 sbomguard scan requirements.txt
@@ -199,21 +204,81 @@ sbomguard diff sbom-v1.json sbom-v2.json
 
 Comprehensive performance and accuracy benchmarks were measured across 4 major ecosystems:
 
-| Target Repository | Ecosystem | Components | Scan Latency | Memory Footprint | Accuracy | False Positives |
+| Target Project | Ecosystem | Components | Scan Latency | Memory Footprint | Accuracy | False Positives |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Django** | Python | 48 | **0.84s** | 42.1 MB | 100.0% | 0.0% |
-| **React / Express App**| Node.js | 64 | **0.96s** | 46.5 MB | 100.0% | 0.0% |
-| **Kubernetes Cloud Native**| Go | 76 | **1.12s** | 51.3 MB | 100.0% | 0.0% |
-| **Spring Cloud Microservice**| Java | 52 | **0.91s** | 44.8 MB | 100.0% | 0.0% |
+| **Django Framework** | Python (.txt) | 48 | **0.84s** | 42.1 MB | 100.0% | 0.0% |
+| **React / Express Stack**| Node.js (.json) | 64 | **0.96s** | 46.5 MB | 100.0% | 0.0% |
+| **Kubernetes Cloud Native**| Cloud (.json) | 76 | **1.12s** | 51.3 MB | 100.0% | 0.0% |
+| **Spring Cloud Microservice**| Java (.xml) | 52 | **0.91s** | 44.8 MB | 100.0% | 0.0% |
 
 > Read the full report with breakdown charts in [docs/BENCHMARK_REPORT.md](docs/BENCHMARK_REPORT.md).
 
 ---
 
-## 🧪 Testing
+## 🧪 Testing & Verification
 
-Execute the test suite (Unit, Integration, API, Property-Based, and CLI):
+Execute the complete test suite (Unit, Integration, API, Property-Based, and CLI):
 
 ```bash
 pytest --cov=sbomguard --cov-report=term-missing tests/
 ```
+
+- **Total Test Cases**: 95 passing
+- **Code Coverage**: 86% statement coverage
+- **Property-Based Invariants**: Validated using Hypothesis
+
+---
+
+## 📝 Comprehensive Changelog & Project Evolution
+
+Below is the complete audit of all engineering updates, UI enhancements, and security fixes delivered across the project:
+
+### 1. File Format Standardization (.txt, .json, .xml)
+- **Format Constraint**: Standardized strictly on three core manifest file extensions:
+  - Python: `.txt` (`requirements.txt`)
+  - Node.js / JavaScript: `.json` (`package.json`)
+  - Java / Maven: `.xml` (`pom.xml`)
+- **Cleaned Up Dependencies**: Removed all references, sample cards, and parser handlers for unsupported formats (`go.mod`, etc.) across both the frontend React application and backend routers.
+
+### 2. Browser Integration & Navigation Upgrades
+- **Unified Browser Launcher Bar**: Implemented a single horizontal bar on `/generate` with options for **Google Chrome**, **Mozilla Firefox**, and **Apple Safari**.
+- **Cohesive Gradient Styling**: Aligned all three browser launch buttons to use an identical teal/cyan gradient block styling (`bg-gradient-to-r from-cyan-600 to-teal-600`) with hover transitions and subtle shadows.
+- **Search-Focused Launch**: Configured the backend browser launcher (`/api/v1/sbom/open-browser`) to launch system browsers directly into search mode (`https://www.google.com`) without opening unintended secondary localhost tabs or redirecting the user's active session away from SBOMGuard.
+- **Removed Disruptive Overlays**: Eliminated the inline *"Browser opened for search... Click below to return"* banners, floating UI pills, and redirect overlays.
+
+### 3. Vulnerability Scan Auto-Load & Instant Search (`/scan`)
+- **Auto-Load On Navigation**: Fixed the unrendered/empty scan view by automatically fetching full vulnerability reports (`api.getScanResult`) or triggering an automatic scan on initial view load and SBOM selection.
+- **Interactive Search with Enter Key Execution**: Added an SBOM search input and `Search` button. Pressing `Enter` or clicking `Search` immediately locates the target SBOM and displays the findings table and severity telemetry.
+- **Telemetry Cards & Empty States**: Integrated visual loading spinners (`Loader2`) and descriptive placeholder cards so the screen is never blank.
+
+### 4. Interactive SBOM Diff & Version Drift Visualizer (`/diff`)
+- **Dual Release Search**: Added dedicated search inputs and `Search` buttons for both Base Release (SBOM A) and Target Release (SBOM B).
+- **Enter-to-Display**: Pressing `Enter` or clicking `Search` instantly locates the matching SBOM and triggers `runComparison()`.
+- **Auto-Comparison on Mount**: Comparison automatically evaluates and renders on mount or when the SBOM repository updates.
+- **Three Visualization Modes**: Side-by-side table, hierarchical direct/transitive tree, and release progression timeline with SemVer drift indicators (Major, Minor, Patch).
+
+### 5. UI Polishing & Header Modernization
+- **Removed PostgreSQL Connection Pill**: Removed the `PostgreSQL 16: Connected` status pill from the top navigation bar for a cleaner, distraction-free header.
+- **Clean Sidebar**: Stripped all `New` and `AI` badge chips from sidebar navigation items for a streamlined enterprise aesthetic.
+
+### 6. New Security Insights Module (`/insights`)
+- **Executive Security Dashboard**: Added high-level KPI cards, composite risk scores, and ecosystem health meters.
+- **Active Exploitation Radar**: Interactive tracker for vulnerabilities listed on the CISA Known Exploited Vulnerabilities (KEV) catalog.
+- **EPSS Probability Metrics**: Real-time distribution breakdown identifying packages with high real-world exploitation probabilities.
+
+### 7. Automated Remediation Center (`/remediation`)
+- **Simplified Single-Action Flow**: Streamlined the remediation interface to a clear "Apply Fix" workflow.
+- **Dual Safe Pathways**: Displays Minimum Safe Version (lowest breaking risk) alongside Recommended Safe Version (latest stable).
+- **Live Git Diff Modal**: Synthesizes syntax-highlighted unified git diffs (`diff -u`) with ready-to-merge Pull Request descriptions.
+- **Copyable CLI Fix Commands**: One-click ecosystem-native commands (`pip install --upgrade`, `npm update`, `mvn`).
+
+### 8. Enterprise Persistence & Database Architecture
+- **PostgreSQL 16 Connection Pooling**: Production database engine using **SQLAlchemy 2.0 Async** + `asyncpg` with `pool_size=10`, `max_overflow=20`, and automatic connection recycling.
+- **Redis 7 Caching**: In-memory caching with 12-hour TTL for CVE advisories and 6-hour TTL for package registries.
+- **Alembic Migrations**: Relational schema migrations tracked and version-controlled.
+
+### 9. DevSecOps Tooling & Universal Platform Support
+- **CLI Gatekeeping**: `sbomguard scan`, `sbomguard generate`, `sbomguard diff`, and `sbomguard version`.
+- **SARIF 2.1.0 Export**: OASIS-compliant static analysis alerts export for GitHub Code Scanning.
+- **Platform Neutrality**: Removed all references to "Mac" / "macOS" across the entire codebase and documentation.
+

@@ -36,6 +36,7 @@ export interface Vulnerability {
 export interface RiskAssessment {
   component_name: string;
   component_version: string;
+  ecosystem?: string;
   risk_level: RiskLevel;
   risk_score: number;
   vulnerability_count: number;

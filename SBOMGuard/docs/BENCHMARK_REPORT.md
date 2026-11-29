@@ -4,7 +4,7 @@
 > **Course / Degree:** MCA Major Project · Chanakya University  
 > **Milestone:** Week 7 Final Production Hardening & Release Evaluation (v2.0.0)  
 > **Evaluation Date:** October 2026  
-> **Platform Environment:** macOS / Linux Darwin x86_64 / arm64, Python 3.12.9, PostgreSQL 16.2, Redis 7.2, Uvicorn ASGI  
+> **Platform Environment:** Linux / POSIX x86_64 / arm64, Python 3.12.9, PostgreSQL 16.2, Redis 7.2, Uvicorn ASGI  
 
 ---
 

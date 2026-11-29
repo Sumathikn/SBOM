@@ -48,8 +48,10 @@ export const api = {
       method: "POST",
       body: formData,
     });
-    const data = await handleResponse<{ status: string; data: any }>(res);
-    return data.data;
+    const json = await handleResponse<{ status: string; message?: string; data: any }>(res);
+    // The backend wraps the result in { status, message, data: { sbom_id, component_count, ... } }
+    // Return the inner data object directly
+    return json.data ?? json;
   },
 
   async listSBOMs(): Promise<SBOM[]> {
@@ -62,6 +64,36 @@ export const api = {
     const res = await fetch(`${BASE_URL}/api/v1/sbom/${id}`);
     const data = await handleResponse<{ status: string; data: SBOM }>(res);
     return data.data;
+  },
+
+  async fetchManifestFromUrl(url: string): Promise<{ filename: string; content: string; source_url: string }> {
+    const res = await fetch(`${BASE_URL}/api/v1/sbom/fetch-url`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ url }),
+    });
+    const data = await handleResponse<{ status: string; data: { filename: string; content: string; source_url: string } }>(res);
+    return data.data;
+  },
+
+  async openInSystemBrowser(
+    url: string = "https://www.google.com",
+    browser: string = "Google Chrome"
+  ): Promise<any> {
+    try {
+      const res = await fetch(`${BASE_URL}/api/v1/sbom/open-browser`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ url, browser }),
+      });
+      return await res.json();
+    } catch {
+      return { status: "error" };
+    }
   },
 
   async deleteSBOM(id: string): Promise<boolean> {
@@ -140,6 +172,16 @@ export const api = {
     filename: string,
     manifestContent: string
   ): Promise<PatchResult> {
-    return this.generatePatch(manifestContent, filename, scanId);
+    const res = await fetch(`${BASE_URL}/api/v1/remediation/patch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        manifest_content: manifestContent,
+        filename: filename,
+        scan_id: scanId,
+      }),
+    });
+    const data = await handleResponse<{ status: string; data: PatchResult }>(res);
+    return data.data;
   },
 };

@@ -51,7 +51,7 @@ SEVERITY_ORDER = {
 def scan(
     manifest_path: str = typer.Argument(
         ...,
-        help="Path to dependency manifest (requirements.txt, package.json, pom.xml, go.mod)",
+        help="Path to dependency manifest (requirements.txt, package.json, pom.xml)",
     ),
     format: str = typer.Option("cyclonedx", "--format", "-f", help="SBOM format (cyclonedx, spdx)"),
     fail_on: str = typer.Option(
@@ -316,7 +316,7 @@ def generate(
 
 @app.command()
 def remediate(
-    manifest_path: str = typer.Argument(..., help="Path to dependency manifest (requirements.txt, package.json, go.mod, pom.xml)"),
+    manifest_path: str = typer.Argument(..., help="Path to dependency manifest (requirements.txt, package.json, pom.xml)"),
     output_patch: Optional[str] = typer.Option(None, "--output-patch", "-o", help="Path to write the unified git diff patch file"),
     apply: bool = typer.Option(False, "--apply", help="Directly write patched versions to manifest file"),
     min_confidence: float = typer.Option(40.0, "--min-confidence", help="Minimum confidence threshold (0-100)"),

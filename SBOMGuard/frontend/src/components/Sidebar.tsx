@@ -6,6 +6,7 @@ import {
   ShieldAlert,
   GitCompare,
   Wrench,
+  Eye,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -19,8 +20,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeView, setActiveView }) =
     { id: "generate", label: "Generate SBOM", icon: FilePlus2 },
     { id: "sboms", label: "Repository", icon: Boxes },
     { id: "scan", label: "Vulnerability Scan", icon: ShieldAlert },
-    { id: "diff", label: "Diff & Version Drift", icon: GitCompare, badge: "New" },
-    { id: "remediation", label: "Remediation Center", icon: Wrench, badge: "AI" },
+    { id: "diff", label: "Diff & Version Drift", icon: GitCompare },
+    { id: "insights", label: "Security Insights", icon: Eye },
+    { id: "remediation", label: "Remediation Center", icon: Wrench },
   ];
 
   return (
@@ -48,17 +50,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeView, setActiveView }) =
                     <Icon className={`w-4 h-4 ${isActive ? "text-cyan-600 dark:text-cyan-400" : "text-slate-500 dark:text-slate-400"}`} />
                     <span>{item.label}</span>
                   </div>
-                  {item.badge && (
-                    <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                        item.badge === "AI"
-                          ? "bg-purple-100 text-purple-700 border border-purple-200 dark:bg-purple-950 dark:text-purple-400 dark:border-purple-800/60"
-                          : "bg-cyan-100 text-cyan-700 border border-cyan-200 dark:bg-cyan-950 dark:text-cyan-400 dark:border-cyan-800/60"
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
                 </button>
               );
             })}

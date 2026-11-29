@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   ShieldAlert,
   Play,
@@ -10,6 +10,7 @@ import {
   Search,
   Filter,
   Wrench,
+  Loader2,
 } from "lucide-react";
 import { SBOM, ScanResult, Vulnerability } from "../types";
 import { api } from "../services/api";
@@ -32,24 +33,92 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
   const [selectedSbomId, setSelectedSbomId] = useState<string>(
     targetSbomId || (sboms.length > 0 ? sboms[0].id : "")
   );
+  const [sbomSearchQuery, setSbomSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeScan, setActiveScan] = useState<ScanResult | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [severityFilter, setSeverityFilter] = useState<string>("all");
 
-  const handleTriggerScan = async () => {
-    if (!selectedSbomId) return;
+  const filteredSboms = sboms.filter(
+    (s) =>
+      s.name.toLowerCase().includes(sbomSearchQuery.toLowerCase()) ||
+      s.id.toLowerCase().includes(sbomSearchQuery.toLowerCase()) ||
+      (s.format && s.format.toLowerCase().includes(sbomSearchQuery.toLowerCase()))
+  );
+
+  const fetchOrRunScan = async (sbomId: string) => {
+    if (!sbomId) return;
     setLoading(true);
     setError(null);
     try {
-      const result = await api.scanSBOM(selectedSbomId);
-      setActiveScan(result);
+      // 1. Check if an existing scan exists in database/scans list
+      const existingSummary = scans.find(
+        (s) => s.sbom_id === sbomId || s.id === sbomId
+      );
+
+      if (existingSummary) {
+        try {
+          const fullScan = await api.getScanResult(existingSummary.id);
+          setActiveScan(fullScan);
+          return;
+        } catch {
+          // If fetching existing details failed, fall through to fresh scan
+        }
+      }
+
+      // 2. Otherwise trigger a fresh vulnerability scan
+      const freshScan = await api.scanSBOM(sbomId);
+      setActiveScan(freshScan);
       onScanCompleted();
     } catch (err: any) {
-      setError(err?.response?.data?.detail || err.message || "Scan failed");
+      setError(err?.response?.data?.detail || err.message || "Failed to load vulnerability scan");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Automatically sync selectedSbomId when targetSbomId or sboms list updates
+  useEffect(() => {
+    if (targetSbomId) {
+      setSelectedSbomId(targetSbomId);
+    } else if (!selectedSbomId && sboms.length > 0) {
+      setSelectedSbomId(sboms[0].id);
+    }
+  }, [targetSbomId, sboms]);
+
+  // Automatically load and display scan when selectedSbomId changes
+  useEffect(() => {
+    if (selectedSbomId) {
+      fetchOrRunScan(selectedSbomId);
+    }
+  }, [selectedSbomId]);
+
+  // When Enter is pressed or Search button is clicked, find SBOM and display scan results!
+  const handleSearchSbom = () => {
+    const query = sbomSearchQuery.trim().toLowerCase();
+    let targetId = selectedSbomId;
+
+    if (query) {
+      const match = sboms.find(
+        (s) =>
+          s.name.toLowerCase().includes(query) ||
+          s.id.toLowerCase().includes(query)
+      );
+      if (match) {
+        targetId = match.id;
+        setSelectedSbomId(match.id);
+      }
+    }
+
+    if (targetId) {
+      fetchOrRunScan(targetId);
+    }
+  };
+
+  const handleTriggerScan = () => {
+    if (selectedSbomId) {
+      fetchOrRunScan(selectedSbomId);
     }
   };
 
@@ -153,18 +222,62 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
 
       {/* Launcher Bar */}
       <div className="glass-card p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Target SBOM:</label>
+
+          {/* Search SBOM Input & Button */}
+          <div className="flex items-center gap-1.5">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={sbomSearchQuery}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSbomSearchQuery(val);
+                  const matches = sboms.filter(
+                    (s) =>
+                      s.name.toLowerCase().includes(val.toLowerCase()) ||
+                      s.id.toLowerCase().includes(val.toLowerCase())
+                  );
+                  if (matches.length > 0) {
+                    setSelectedSbomId(matches[0].id);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleSearchSbom();
+                  }
+                }}
+                placeholder="Type to search SBOM..."
+                className="pl-8 pr-3 py-2 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-rose-500 w-44"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleSearchSbom}
+              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer border border-slate-200 dark:border-slate-700"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Search</span>
+            </button>
+          </div>
+
           <select
             value={selectedSbomId}
             onChange={(e) => setSelectedSbomId(e.target.value)}
-            className="bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 rounded-xl px-3.5 py-2 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-rose-500"
+            className="bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 rounded-xl px-3.5 py-2 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-rose-500 max-w-xs"
           >
-            {sboms.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.component_count} components)
-              </option>
-            ))}
+            {filteredSboms.length === 0 ? (
+              <option value="">No matching SBOM</option>
+            ) : (
+              filteredSboms.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.component_count} components)
+                </option>
+              ))
+            )}
           </select>
         </div>
 
@@ -185,8 +298,21 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
         )}
       </div>
 
+      {/* Loading State Indicator */}
+      {loading && (
+        <div className="glass-card p-12 rounded-2xl border border-slate-200/90 dark:border-slate-800 text-center space-y-3">
+          <Loader2 className="w-8 h-8 text-rose-500 animate-spin mx-auto" />
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+            Scanning Vulnerability Databases...
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Correlating components with OSV, NVD CVE, CISA KEV catalog, and FIRST EPSS exploitability ratings.
+          </p>
+        </div>
+      )}
+
       {/* Active Scan Telemetry Header */}
-      {activeScan && (
+      {!loading && activeScan && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div className="glass-card p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800">
@@ -316,6 +442,19 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
               </table>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Empty State when no scan is active */}
+      {!loading && !activeScan && (
+        <div className="glass-card p-12 rounded-2xl border border-slate-200/90 dark:border-slate-800 text-center space-y-3">
+          <ShieldAlert className="w-10 h-10 text-slate-400 mx-auto" />
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+            No Vulnerability Scan Selected
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            Select an SBOM from the dropdown above or search for one, then click Run Vulnerability Scan.
+          </p>
         </div>
       )}
     </div>

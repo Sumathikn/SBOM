@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   GitCompare,
   ArrowRight,
@@ -11,6 +11,7 @@ import {
   History,
   Download,
   ShieldAlert,
+  Search,
 } from "lucide-react";
 import { SBOM, SBOMDiff, VersionChange } from "../types";
 import { api } from "../services/api";
@@ -22,27 +23,97 @@ interface DiffProps {
 export const DiffVisualizerView: React.FC<DiffProps> = ({ sboms }) => {
   const [sbomAId, setSbomAId] = useState<string>(sboms[0]?.id || "");
   const [sbomBId, setSbomBId] = useState<string>(sboms[1]?.id || sboms[0]?.id || "");
+  const [searchQueryA, setSearchQueryA] = useState("");
+  const [searchQueryB, setSearchQueryB] = useState("");
   const [diffResult, setDiffResult] = useState<SBOMDiff | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"side-by-side" | "tree" | "timeline">("side-by-side");
   const [filterType, setFilterType] = useState<"all" | "major" | "minor" | "patch">("all");
 
-  const handleRunDiff = async () => {
-    if (!sbomAId || !sbomBId) {
-      setError("Please select both a Base and Target SBOM to compare.");
-      return;
-    }
+  const filteredSbomsA = sboms.filter(
+    (s) =>
+      s.name.toLowerCase().includes(searchQueryA.toLowerCase()) ||
+      s.id.toLowerCase().includes(searchQueryA.toLowerCase()) ||
+      (s.format && s.format.toLowerCase().includes(searchQueryA.toLowerCase()))
+  );
+
+  const filteredSbomsB = sboms.filter(
+    (s) =>
+      s.name.toLowerCase().includes(searchQueryB.toLowerCase()) ||
+      s.id.toLowerCase().includes(searchQueryB.toLowerCase()) ||
+      (s.format && s.format.toLowerCase().includes(searchQueryB.toLowerCase()))
+  );
+
+  const runComparison = async (idA: string, idB: string) => {
+    if (!idA || !idB) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await api.compareSBOMs(sbomAId, sbomBId);
+      const res = await api.compareSBOMs(idA, idB);
       setDiffResult(res);
     } catch (err: any) {
       setError(err.message || "Failed to compare SBOMs.");
     } finally {
       setLoading(false);
     }
+  };
+
+  // Auto-load comparison on mount or when sboms list loads so the view is never empty
+  useEffect(() => {
+    if (sboms.length > 0) {
+      const a = sbomAId || sboms[0].id;
+      const b = sbomBId || sboms[1]?.id || sboms[0].id;
+      if (!sbomAId) setSbomAId(a);
+      if (!sbomBId) setSbomBId(b);
+      if (a && b && !diffResult) {
+        runComparison(a, b);
+      }
+    }
+  }, [sboms]);
+
+  const handleSearchA = () => {
+    let targetA = sbomAId;
+    if (searchQueryA.trim()) {
+      const match = sboms.find(
+        (s) =>
+          s.name.toLowerCase().includes(searchQueryA.toLowerCase()) ||
+          s.id.toLowerCase().includes(searchQueryA.toLowerCase())
+      );
+      if (match) {
+        targetA = match.id;
+        setSbomAId(match.id);
+      }
+    }
+    if (targetA && sbomBId) {
+      runComparison(targetA, sbomBId);
+    }
+  };
+
+  const handleSearchB = () => {
+    let targetB = sbomBId;
+    if (searchQueryB.trim()) {
+      const match = sboms.find(
+        (s) =>
+          s.name.toLowerCase().includes(searchQueryB.toLowerCase()) ||
+          s.id.toLowerCase().includes(searchQueryB.toLowerCase())
+      );
+      if (match) {
+        targetB = match.id;
+        setSbomBId(match.id);
+      }
+    }
+    if (sbomAId && targetB) {
+      runComparison(sbomAId, targetB);
+    }
+  };
+
+  const handleRunDiff = async () => {
+    if (!sbomAId || !sbomBId) {
+      setError("Please select both a Base and Target SBOM to compare.");
+      return;
+    }
+    await runComparison(sbomAId, sbomBId);
   };
 
   const filteredChanges = diffResult?.version_changes.filter((c) => {
@@ -89,17 +160,55 @@ export const DiffVisualizerView: React.FC<DiffProps> = ({ sboms }) => {
 
       {/* Selectors Bar */}
       <div className="glass-card p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
           {/* Base SBOM Selection */}
-          <div className="md:col-span-5 space-y-1.5">
+          <div className="md:col-span-5 space-y-2">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Base Release (SBOM A)</label>
+
+            {/* Search SBOM A */}
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQueryA}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSearchQueryA(val);
+                    const matches = sboms.filter(
+                      (s) =>
+                        s.name.toLowerCase().includes(val.toLowerCase()) ||
+                        s.id.toLowerCase().includes(val.toLowerCase())
+                    );
+                    if (matches.length > 0) setSbomAId(matches[0].id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleSearchA();
+                    }
+                  }}
+                  placeholder="Type to search SBOM A..."
+                  className="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500 font-mono"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleSearchA}
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 transition cursor-pointer border border-slate-200 dark:border-slate-700 shrink-0"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>Search</span>
+              </button>
+            </div>
+
             <select
               value={sbomAId}
               onChange={(e) => setSbomAId(e.target.value)}
               className="w-full bg-white dark:bg-slate-900/90 text-sm text-slate-900 dark:text-slate-100 rounded-xl px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500 font-mono"
             >
               <option value="">-- Select Base SBOM --</option>
-              {sboms.map((s) => (
+              {filteredSbomsA.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} (v{s.version} • {s.component_count} comps • {s.format})
                 </option>
@@ -107,22 +216,60 @@ export const DiffVisualizerView: React.FC<DiffProps> = ({ sboms }) => {
             </select>
           </div>
 
-          <div className="md:col-span-2 flex justify-center pt-5">
+          <div className="md:col-span-2 flex justify-center pt-8">
             <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-cyan-600 dark:text-cyan-400">
               <ArrowRight className="w-4 h-4" />
             </div>
           </div>
 
           {/* Target SBOM Selection */}
-          <div className="md:col-span-5 space-y-1.5">
+          <div className="md:col-span-5 space-y-2">
             <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Target Release (SBOM B)</label>
+
+            {/* Search SBOM B */}
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQueryB}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSearchQueryB(val);
+                    const matches = sboms.filter(
+                      (s) =>
+                        s.name.toLowerCase().includes(val.toLowerCase()) ||
+                        s.id.toLowerCase().includes(val.toLowerCase())
+                    );
+                    if (matches.length > 0) setSbomBId(matches[0].id);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleSearchB();
+                    }
+                  }}
+                  placeholder="Type to search SBOM B..."
+                  className="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500 font-mono"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleSearchB}
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 transition cursor-pointer border border-slate-200 dark:border-slate-700 shrink-0"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>Search</span>
+              </button>
+            </div>
+
             <select
               value={sbomBId}
               onChange={(e) => setSbomBId(e.target.value)}
               className="w-full bg-white dark:bg-slate-900/90 text-sm text-slate-900 dark:text-slate-100 rounded-xl px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500 font-mono"
             >
               <option value="">-- Select Target SBOM --</option>
-              {sboms.map((s) => (
+              {filteredSbomsB.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} (v{s.version} • {s.component_count} comps • {s.format})
                 </option>
@@ -521,6 +668,32 @@ export const DiffVisualizerView: React.FC<DiffProps> = ({ sboms }) => {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Loading state */}
+      {loading && (
+        <div className="glass-card p-12 rounded-2xl border border-slate-200/90 dark:border-slate-800 text-center space-y-3">
+          <GitCompare className="w-8 h-8 text-cyan-500 animate-spin mx-auto" />
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+            Analyzing Version Drift...
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Comparing components, SemVer version leaps, and supply chain alterations.
+          </p>
+        </div>
+      )}
+
+      {/* Empty State when no diff comparison has run */}
+      {!loading && !diffResult && (
+        <div className="glass-card p-12 rounded-2xl border border-slate-200/90 dark:border-slate-800 text-center space-y-3">
+          <GitCompare className="w-10 h-10 text-slate-400 mx-auto" />
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+            No Release Comparison Active
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+            Select a Base Release (SBOM A) and Target Release (SBOM B) above, or search by name and press Enter to display the diff report.
+          </p>
         </div>
       )}
     </div>

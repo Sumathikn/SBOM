@@ -1,5 +1,5 @@
 import React from "react";
-import { Shield, Search, Moon, Sun, Database, Terminal, RefreshCw } from "lucide-react";
+import { Shield, Search, Moon, Sun, Terminal, RefreshCw } from "lucide-react";
 
 interface NavbarProps {
   darkMode: boolean;
@@ -62,11 +62,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? "animate-spin text-cyan-500" : ""}`} />
           </button>
         )}
-
-        <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 shadow-sm dark:shadow-none">
-          <Database className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-          <span>PostgreSQL 16: <strong className="text-emerald-600 dark:text-emerald-400 font-medium">Connected</strong></span>
-        </div>
 
         <button
           onClick={() => setDarkMode(!darkMode)}

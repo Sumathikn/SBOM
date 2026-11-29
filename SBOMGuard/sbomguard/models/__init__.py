@@ -103,6 +103,7 @@ class RiskAssessment(BaseModel):
     """Risk assessment result for a single component."""
     component_name: str
     component_version: str
+    ecosystem: str = "unknown"          # Package ecosystem (pypi, npm, maven, go, rubygems)
     risk_level: RiskLevel = RiskLevel.INFO
     risk_score: float = 0.0             # 0-100 composite score
     vulnerability_count: int = 0
