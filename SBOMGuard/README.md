@@ -5,6 +5,7 @@
 > **MCA Major Project — Cybersecurity & DevSecOps Platform**  
 > **Chanakya University** | Sep 2026 – Nov 2026  
 > **Milestone:** Enterprise SBOM Security Platform with Comparative Evaluation Against cdxgen
+
 [![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![Database](https://img.shields.io/badge/database-PostgreSQL%2016-336791.svg)](https://www.postgresql.org/)
 [![Cache](https://img.shields.io/badge/cache-Redis%207-DC382D.svg)](https://redis.io/)
@@ -12,7 +13,6 @@
 [![Styling](https://img.shields.io/badge/styling-Tailwind%20CSS-38B2AC.svg)](https://tailwindcss.com/)
 [![DevSecOps](https://img.shields.io/badge/DevSecOps-SARIF%202.1.0%20%7C%20CISA%20KEV-brightgreen.svg)](https://www.cisa.gov/known-exploited-vulnerabilities-catalog)
 [![Tests](https://img.shields.io/badge/tests-95%20passed-success.svg)](./tests)
-[![Coverage](https://img.shields.io/badge/coverage-86%25-brightgreen.svg)](./tests)
 
 ---
 
