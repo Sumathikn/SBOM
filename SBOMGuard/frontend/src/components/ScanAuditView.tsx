@@ -5,14 +5,11 @@ import {
   Download,
   AlertTriangle,
   Flame,
-  CheckCircle2,
-  ExternalLink,
   Search,
-  Filter,
   Wrench,
   Loader2,
 } from "lucide-react";
-import { SBOM, ScanResult, Vulnerability } from "../types";
+import { SBOM, ScanResult } from "../types";
 import { api } from "../services/api";
 
 interface ScanAuditProps {
@@ -21,6 +18,7 @@ interface ScanAuditProps {
   onScanCompleted: () => void;
   onNavigateToRemediation: (scanId: string) => void;
   targetSbomId?: string;
+  initialFilterTerm?: string;
 }
 
 export const ScanAuditView: React.FC<ScanAuditProps> = ({
@@ -29,6 +27,7 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
   onScanCompleted,
   onNavigateToRemediation,
   targetSbomId,
+  initialFilterTerm = "",
 }) => {
   const [selectedSbomId, setSelectedSbomId] = useState<string>(
     targetSbomId || (sboms.length > 0 ? sboms[0].id : "")
@@ -37,8 +36,14 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeScan, setActiveScan] = useState<ScanResult | null>(null);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(initialFilterTerm);
   const [severityFilter, setSeverityFilter] = useState<string>("all");
+
+  useEffect(() => {
+    if (initialFilterTerm) {
+      setSearchTerm(initialFilterTerm);
+    }
+  }, [initialFilterTerm]);
 
   const filteredSboms = sboms.filter(
     (s) =>
@@ -52,7 +57,6 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
     setLoading(true);
     setError(null);
     try {
-      // 1. Check if an existing scan exists in database/scans list
       const existingSummary = scans.find(
         (s) => s.sbom_id === sbomId || s.id === sbomId
       );
@@ -63,11 +67,10 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
           setActiveScan(fullScan);
           return;
         } catch {
-          // If fetching existing details failed, fall through to fresh scan
+          // Fall through to fresh scan
         }
       }
 
-      // 2. Otherwise trigger a fresh vulnerability scan
       const freshScan = await api.scanSBOM(sbomId);
       setActiveScan(freshScan);
       onScanCompleted();
@@ -78,7 +81,6 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
     }
   };
 
-  // Automatically sync selectedSbomId when targetSbomId or sboms list updates
   useEffect(() => {
     if (targetSbomId) {
       setSelectedSbomId(targetSbomId);
@@ -87,14 +89,12 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
     }
   }, [targetSbomId, sboms]);
 
-  // Automatically load and display scan when selectedSbomId changes
   useEffect(() => {
     if (selectedSbomId) {
       fetchOrRunScan(selectedSbomId);
     }
   }, [selectedSbomId]);
 
-  // When Enter is pressed or Search button is clicked, find SBOM and display scan results!
   const handleSearchSbom = () => {
     const query = sbomSearchQuery.trim().toLowerCase();
     let targetId = selectedSbomId;
@@ -134,7 +134,7 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
             driver: {
               name: "SBOMGuard",
               version: "2.0.0",
-              informationUri: "https://github.com/Sumathikn/SBOM",
+              informationUri: window.location.origin,
               rules: [],
             },
           },
@@ -190,30 +190,30 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-rose-500" />
+          <h1 className="text-[28px] lg:text-[30px] font-extrabold text-ink-primary flex items-center gap-2.5">
+            <ShieldAlert className="w-6 h-6 text-severity-critical" />
             Vulnerability Correlation &amp; Threat Audit
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          </h1>
+          <p className="text-[15px] text-ink-secondary mt-1">
             Asynchronous correlation with OSV batch querying, NVD CVE database, CISA KEV catalog, and EPSS exploitability ratings.
           </p>
         </div>
 
         {activeScan && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               onClick={() => onNavigateToRemediation(activeScan.id)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-100 dark:bg-purple-950/80 border border-purple-300 dark:border-purple-800 text-xs text-purple-700 dark:text-purple-300 hover:bg-purple-200 dark:hover:bg-purple-900 transition cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--accent-tint)] border border-[var(--accent-border)] text-sm font-semibold text-accent-primary hover:bg-app-elevated transition cursor-pointer"
             >
-              <Wrench className="w-3.5 h-3.5" />
+              <Wrench className="w-4 h-4" />
               Remediation Plan
             </button>
             <button
               onClick={exportSarif}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-cyan-700 dark:text-cyan-400 hover:border-cyan-500 shadow-sm dark:shadow-none transition cursor-pointer"
-              title="Export SARIF 2.1.0 for GitHub Code Scanning"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-app-card border border-line text-sm font-semibold text-ink-primary hover:border-accent-primary hover:bg-app-elevated transition cursor-pointer"
+              title="Export SARIF 2.1.0 Security Report"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-4 h-4 text-accent-primary" />
               Export SARIF 2.1.0
             </button>
           </div>
@@ -221,14 +221,14 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
       </div>
 
       {/* Launcher Bar */}
-      <div className="glass-card p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <div className="glass-card p-5 rounded-2xl flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Target SBOM:</label>
+          <label className="text-sm font-semibold text-ink-primary">Target SBOM:</label>
 
           {/* Search SBOM Input & Button */}
-          <div className="flex items-center gap-1.5">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:flex-initial min-w-0">
+              <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={sbomSearchQuery}
@@ -251,15 +251,15 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
                   }
                 }}
                 placeholder="Type to search SBOM..."
-                className="pl-8 pr-3 py-2 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-rose-500 w-44"
+                className="pl-10 pr-3.5 py-2.5 bg-app-main text-sm text-ink-primary rounded-xl border border-line focus:outline-none focus:border-accent-primary focus:ring-2 focus:ring-accent-primary/20 w-full sm:w-52 placeholder:text-ink-muted"
               />
             </div>
             <button
               type="button"
               onClick={handleSearchSbom}
-              className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer border border-slate-200 dark:border-slate-700"
+              className="px-4 py-2.5 rounded-xl bg-app-elevated hover:border-accent-primary text-ink-primary text-sm font-semibold flex items-center gap-1.5 transition cursor-pointer border border-line shrink-0"
             >
-              <Search className="w-3.5 h-3.5" />
+              <Search className="w-4 h-4" />
               <span>Search</span>
             </button>
           </div>
@@ -267,13 +267,13 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
           <select
             value={selectedSbomId}
             onChange={(e) => setSelectedSbomId(e.target.value)}
-            className="bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 rounded-xl px-3.5 py-2 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-rose-500 max-w-xs"
+            className="bg-app-main text-sm text-ink-primary rounded-xl px-4 py-2.5 border border-line focus:outline-none focus:border-accent-primary w-full sm:w-auto sm:max-w-xs"
           >
             {filteredSboms.length === 0 ? (
-              <option value="">No matching SBOM</option>
+              <option value="" className="bg-app-main">No matching SBOM</option>
             ) : (
               filteredSboms.map((s) => (
-                <option key={s.id} value={s.id}>
+                <option key={s.id} value={s.id} className="bg-app-main text-ink-primary">
                   {s.name} ({s.component_count} components)
                 </option>
               ))
@@ -284,15 +284,15 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
         <button
           onClick={handleTriggerScan}
           disabled={loading || !selectedSbomId}
-          className="flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 text-white font-semibold text-xs hover:from-rose-500 hover:to-red-500 transition shadow-lg shadow-rose-600/20 disabled:opacity-50 cursor-pointer"
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl btn-gradient text-sm shadow-card disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
         >
-          <Play className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+          <Play className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           {loading ? "Scanning Databases..." : "Run Vulnerability Scan"}
         </button>
 
         {error && (
-          <div className="w-full p-3 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0" />
+          <div className="w-full p-3.5 rounded-xl sev-badge-critical text-sm flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-severity-critical shrink-0" />
             <span>{error}</span>
           </div>
         )}
@@ -300,72 +300,72 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
 
       {/* Loading State Indicator */}
       {loading && (
-        <div className="glass-card p-12 rounded-2xl border border-slate-200/90 dark:border-slate-800 text-center space-y-3">
-          <Loader2 className="w-8 h-8 text-rose-500 animate-spin mx-auto" />
-          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+        <div className="glass-card p-12 rounded-2xl text-center space-y-3">
+          <Loader2 className="w-9 h-9 text-accent-primary animate-spin mx-auto" />
+          <h3 className="text-lg font-bold text-ink-primary">
             Scanning Vulnerability Databases...
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-ink-secondary">
             Correlating components with OSV, NVD CVE, CISA KEV catalog, and FIRST EPSS exploitability ratings.
           </p>
         </div>
       )}
 
-      {/* Active Scan Telemetry Header */}
+      {/* Active Scan Telemetry */}
       {!loading && activeScan && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            <div className="glass-card p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800">
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Total Findings</span>
-              <span className="text-xl font-bold text-slate-900 dark:text-white font-mono">{activeScan.total_vulnerabilities}</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+            <div className="glass-card p-5 rounded-2xl min-w-0 overflow-hidden">
+              <span className="text-xs text-ink-secondary uppercase tracking-wider font-semibold block mb-1.5 truncate">Total Findings</span>
+              <span className="text-2xl font-extrabold text-ink-primary font-mono tabular-nums">{activeScan.total_vulnerabilities}</span>
             </div>
 
-            <div className="glass-card p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800">
-              <span className="text-[10px] text-rose-600 dark:text-rose-400 uppercase tracking-wider block font-semibold">Critical Severity</span>
-              <span className="text-xl font-bold text-rose-600 dark:text-rose-400 font-mono">{activeScan.critical_count}</span>
+            <div className="glass-card p-5 rounded-2xl min-w-0 overflow-hidden">
+              <span className="text-xs text-severity-critical uppercase tracking-wider block font-semibold mb-1.5 truncate">Critical Severity</span>
+              <span className="text-2xl font-extrabold text-severity-critical font-mono tabular-nums">{activeScan.critical_count}</span>
             </div>
 
-            <div className="glass-card p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800">
-              <span className="text-[10px] text-amber-600 dark:text-amber-400 uppercase tracking-wider block font-semibold">High Severity</span>
-              <span className="text-xl font-bold text-amber-600 dark:text-amber-400 font-mono">{activeScan.high_count}</span>
+            <div className="glass-card p-5 rounded-2xl min-w-0 overflow-hidden">
+              <span className="text-xs text-severity-high uppercase tracking-wider block font-semibold mb-1.5 truncate">High Severity</span>
+              <span className="text-2xl font-extrabold text-severity-high font-mono tabular-nums">{activeScan.high_count}</span>
             </div>
 
-            <div className="glass-card p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800">
-              <span className="text-[10px] text-yellow-600 dark:text-yellow-400 uppercase tracking-wider block font-semibold">Medium Severity</span>
-              <span className="text-xl font-bold text-yellow-600 dark:text-yellow-400 font-mono">{activeScan.medium_count}</span>
+            <div className="glass-card p-5 rounded-2xl min-w-0 overflow-hidden">
+              <span className="text-xs text-severity-medium uppercase tracking-wider block font-semibold mb-1.5 truncate">Medium Severity</span>
+              <span className="text-2xl font-extrabold text-severity-medium font-mono tabular-nums">{activeScan.medium_count}</span>
             </div>
 
-            <div className="glass-card p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800">
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Composite Risk</span>
-              <span className="text-xl font-bold text-cyan-600 dark:text-cyan-400 font-mono">
+            <div className="glass-card p-5 rounded-2xl min-w-0 overflow-hidden">
+              <span className="text-xs text-ink-secondary uppercase tracking-wider font-semibold block mb-1.5 truncate">Composite Risk</span>
+              <span className="text-2xl font-extrabold text-accent-primary font-mono tabular-nums whitespace-nowrap">
                 {activeScan.overall_risk_score} / 100
               </span>
             </div>
           </div>
 
           {/* Search & Filters */}
-          <div className="glass-card p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <div className="glass-card p-5 rounded-2xl flex flex-wrap items-center justify-between gap-4">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
               <input
                 type="text"
                 placeholder="Search by CVE-ID, package name, or title..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-rose-500"
+                className="w-full bg-app-main text-sm text-ink-primary pl-10 pr-4 py-2.5 rounded-xl border border-line focus:outline-none focus:border-accent-primary focus:ring-2 focus:ring-accent-primary/20 placeholder:text-ink-muted"
               />
             </div>
 
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-slate-500 dark:text-slate-400">Severity:</span>
+            <div className="flex items-center gap-2 text-sm flex-wrap">
+              <span className="text-ink-secondary font-medium">Severity:</span>
               {(["all", "critical", "high", "medium", "low"] as const).map((s) => (
                 <button
                   key={s}
                   onClick={() => setSeverityFilter(s)}
-                  className={`px-2.5 py-1 rounded-lg uppercase tracking-wider text-[10px] font-bold transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl uppercase tracking-wider text-xs font-bold transition cursor-pointer ${
                     severityFilter === s
-                      ? "bg-slate-800 text-white dark:bg-slate-700 dark:text-white"
-                      : "bg-slate-100 text-slate-600 hover:text-slate-900 dark:bg-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+                      ? "control-active border"
+                      : "bg-app-main text-ink-secondary border border-line hover:text-ink-primary hover:bg-app-elevated"
                   }`}
                 >
                   {s}
@@ -375,65 +375,67 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
           </div>
 
           {/* Vulnerabilities Table */}
-          <div className="glass-card rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800">
+          <div className="glass-card rounded-2xl overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-sans">
-                <thead className="bg-slate-100 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase tracking-wider font-mono text-[10px] border-b border-slate-200 dark:border-slate-800">
+              <table className="w-full text-left text-sm font-sans">
+                <thead className="bg-app-table-header text-ink-secondary uppercase tracking-wider font-mono text-xs border-b border-line">
                   <tr>
-                    <th className="py-3 px-4">Advisory ID</th>
-                    <th className="py-3 px-4">Affected Component</th>
-                    <th className="py-3 px-4">Severity</th>
-                    <th className="py-3 px-4">CVSS Base</th>
-                    <th className="py-3 px-4">EPSS Exploit</th>
-                    <th className="py-3 px-4">Fixed Version</th>
-                    <th className="py-3 px-4">Intelligence Feed</th>
+                    <th className="py-3.5 px-4">Advisory ID</th>
+                    <th className="py-3.5 px-4">Affected Component</th>
+                    <th className="py-3.5 px-4">Severity</th>
+                    <th className="py-3.5 px-4">CVSS Base</th>
+                    <th className="py-3.5 px-4">EPSS Exploit</th>
+                    <th className="py-3.5 px-4">Fixed Version</th>
+                    <th className="py-3.5 px-4">Intelligence Feed</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800/60 font-mono">
+                <tbody className="divide-y divide-line-subtle font-mono">
                   {filteredVulns.length > 0 ? (
-                    filteredVulns.map((v, i) => (
-                      <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                          {v.in_kev && <Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />}
-                          <span>{v.id}</span>
-                        </td>
-                        <td className="py-3 px-4 text-slate-800 dark:text-slate-200">{v.affected_component}</td>
-                        <td className="py-3 px-4">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                              v.severity === "critical"
-                                ? "bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950 dark:text-rose-400 dark:border-rose-800"
-                                : v.severity === "high"
-                                ? "bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950 dark:text-amber-400 dark:border-amber-800"
-                                : v.severity === "medium"
-                                ? "bg-yellow-100 text-yellow-800 border border-yellow-300 dark:bg-yellow-950 dark:text-yellow-400 dark:border-yellow-800"
-                                : "bg-blue-100 text-blue-800 border border-blue-300 dark:bg-blue-950 dark:text-blue-400 dark:border-blue-800"
-                            }`}
-                          >
-                            {v.severity}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-bold text-slate-800 dark:text-slate-200">{v.cvss_score}</td>
-                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300">
-                          {v.epss_score ? `${(v.epss_score * 100).toFixed(1)}%` : "0.0%"}
-                        </td>
-                        <td className="py-3 px-4">
-                          {v.fixed_version ? (
-                            <span className="text-emerald-700 bg-emerald-100 border border-emerald-300 dark:text-emerald-400 dark:bg-emerald-950/60 px-2 py-0.5 rounded dark:border-emerald-800/50 font-semibold">
-                              {v.fixed_version}
+                    filteredVulns.map((v, i) => {
+                      const badgeClass =
+                        v.severity === "critical"
+                          ? "sev-badge-critical"
+                          : v.severity === "high"
+                          ? "sev-badge-high"
+                          : v.severity === "medium"
+                          ? "sev-badge-medium"
+                          : v.severity === "low"
+                          ? "sev-badge-low"
+                          : "sev-badge-unknown";
+                      return (
+                        <tr key={i} className="hover:bg-app-table-hover transition">
+                          <td className="py-3.5 px-4 font-bold text-ink-primary flex items-center gap-2">
+                            {v.in_kev && <Flame className="w-4 h-4 text-severity-critical shrink-0" />}
+                            <span>{v.id}</span>
+                          </td>
+                          <td className="py-3.5 px-4 text-ink-primary">{v.affected_component}</td>
+                          <td className="py-3.5 px-4">
+                            <span className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase tracking-wider ${badgeClass}`}>
+                              {v.severity}
                             </span>
-                          ) : (
-                            <span className="text-slate-400 italic">None announced</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-slate-500 dark:text-slate-400 uppercase text-[10px]">
-                          {v.source || "OSV"}
-                        </td>
-                      </tr>
-                    ))
+                          </td>
+                          <td className="py-3.5 px-4 font-bold text-ink-primary tabular-nums">{v.cvss_score}</td>
+                          <td className="py-3.5 px-4 text-ink-secondary tabular-nums">
+                            {v.epss_score ? `${(v.epss_score * 100).toFixed(1)}%` : "0.0%"}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            {v.fixed_version ? (
+                              <span className="sev-badge-success px-2.5 py-1 rounded-md font-semibold text-xs">
+                                {v.fixed_version}
+                              </span>
+                            ) : (
+                              <span className="text-ink-secondary italic text-xs">None announced</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 text-ink-secondary uppercase text-xs">
+                            {v.source || "OSV"}
+                          </td>
+                        </tr>
+                      );
+                    })
                   ) : (
                     <tr>
-                      <td colSpan={7} className="text-center py-8 text-slate-500 font-sans">
+                      <td colSpan={7} className="text-center py-8 text-ink-secondary font-sans">
                         No vulnerabilities found matching current filters.
                       </td>
                     </tr>
@@ -445,14 +447,14 @@ export const ScanAuditView: React.FC<ScanAuditProps> = ({
         </div>
       )}
 
-      {/* Empty State when no scan is active */}
+      {/* Empty State */}
       {!loading && !activeScan && (
-        <div className="glass-card p-12 rounded-2xl border border-slate-200/90 dark:border-slate-800 text-center space-y-3">
-          <ShieldAlert className="w-10 h-10 text-slate-400 mx-auto" />
-          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+        <div className="glass-card p-12 rounded-2xl text-center space-y-3">
+          <ShieldAlert className="w-11 h-11 text-ink-muted mx-auto" />
+          <h3 className="text-lg font-bold text-ink-primary">
             No Vulnerability Scan Selected
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          <p className="text-sm text-ink-secondary max-w-md mx-auto">
             Select an SBOM from the dropdown above or search for one, then click Run Vulnerability Scan.
           </p>
         </div>

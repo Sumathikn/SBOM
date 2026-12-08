@@ -26,6 +26,7 @@ class Severity(str, Enum):
 class SBOMFormat(str, Enum):
     CYCLONEDX = "cyclonedx"
     SPDX = "spdx"
+    SWID = "swid"
 
 
 class ManifestType(str, Enum):

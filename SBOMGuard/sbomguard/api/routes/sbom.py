@@ -5,9 +5,12 @@ Endpoints for generating, retrieving, listing, comparing, and deleting SBOMs.
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, Request
 from typing import Optional
+from urllib.parse import urlparse
 import os
 import subprocess
+import ssl
 import webbrowser
+import httpx
 
 from sbomguard.core.generator import SBOMGenerator
 from sbomguard.core.sbom_manager import SBOMManager
@@ -27,8 +30,8 @@ async def generate_sbom(
     """
     Generate an SBOM from an uploaded manifest file.
 
-    Accepts: requirements.txt (.txt), package.json (.json), pom.xml (.xml)
-    Formats: cyclonedx, spdx
+    Accepts: requirements.txt (.txt), package.json (.json), pom.xml (.xml), go.mod, Gemfile.lock
+    Formats: cyclonedx, spdx, swid
     """
     try:
         content = await file.read()
@@ -70,11 +73,22 @@ async def get_sbom(sbom_id: str):
 
 
 @router.get("/download/{sbom_id}")
-async def download_sbom(sbom_id: str):
-    """Download the raw SBOM document as a JSON attachment."""
+async def download_sbom(sbom_id: str, as_xml: bool = False):
+    """Download the raw SBOM document as JSON or ISO/IEC 19770-2 SWID XML."""
     sbom = manager.get(sbom_id)
     if not sbom:
         raise HTTPException(status_code=404, detail=f"SBOM not found: {sbom_id}")
+    if as_xml and sbom.get("format", "").lower() == "swid":
+        from fastapi.responses import Response
+        from sbomguard.core.formats.swid import generate_swid_xml
+
+        xml_body = generate_swid_xml(sbom)
+        filename = f"{sbom.get('name', 'sbom')}-{sbom_id[:8]}-swid.xml"
+        return Response(
+            content=xml_body,
+            media_type="application/swid+xml",
+            headers={"Content-Disposition": f"attachment; filename={filename}"},
+        )
     from fastapi.responses import JSONResponse
     doc = sbom.get("document", sbom)
     filename = f"{sbom.get('name', 'sbom')}-{sbom_id[:8]}.json"
@@ -199,48 +213,133 @@ async def open_in_system_browser(request: Request):
     }
 
 
+def _build_manifest_candidate_urls(raw_url: str, target_filename: str) -> list[str]:
+    """Resolve web repo, tree, blob, and raw URLs into raw manifest candidate URLs."""
+    parsed = urlparse(raw_url)
+    host = parsed.netloc.lower()
+    path_parts = [p for p in parsed.path.strip("/").split("/") if p]
+    clean_target = (target_filename or "requirements.txt").lstrip("/")
+
+    candidates: list[str] = []
+
+    if "github.com" in host:
+        if "/blob/" in parsed.path:
+            candidates.append(
+                raw_url.replace("github.com", "raw.githubusercontent.com", 1).replace("/blob/", "/", 1)
+            )
+        elif "/tree/" in parsed.path and len(path_parts) >= 4:
+            owner, repo = path_parts[0], path_parts[1]
+            rest = "/".join(path_parts[3:])  # branch[/subdir...]
+            candidates.append(f"https://raw.githubusercontent.com/{owner}/{repo}/{rest}/{clean_target}")
+        elif len(path_parts) == 2:
+            owner, repo = path_parts[0], path_parts[1].removesuffix(".git")
+            candidates.extend([
+                f"https://raw.githubusercontent.com/{owner}/{repo}/main/{clean_target}",
+                f"https://raw.githubusercontent.com/{owner}/{repo}/master/{clean_target}",
+            ])
+
+    elif "gitlab.com" in host:
+        if "/-/blob/" in parsed.path:
+            candidates.append(raw_url.replace("/-/blob/", "/-/raw/", 1))
+        elif len(path_parts) == 2:
+            owner, repo = path_parts[0], path_parts[1].removesuffix(".git")
+            candidates.extend([
+                f"https://gitlab.com/{owner}/{repo}/-/raw/main/{clean_target}",
+                f"https://gitlab.com/{owner}/{repo}/-/raw/master/{clean_target}",
+            ])
+
+    if raw_url not in candidates:
+        candidates.append(raw_url)
+
+    return candidates
+
+
+def _looks_like_html(content_type: str, text: str) -> bool:
+    ctype = (content_type or "").lower()
+    if "text/html" in ctype or "application/xhtml" in ctype:
+        return True
+    head = text.lstrip()[:120].lower()
+    return head.startswith("<!doctype html") or head.startswith("<html")
+
+
 @router.post("/fetch-url")
 async def fetch_manifest_from_url(request: Request):
     """
-    Fetch a manifest file directly from the internet (GitHub, GitLab, package registries, etc.).
-    Converts GitHub blob URLs to raw URLs automatically.
+    Fetch a manifest file directly from the internet (GitHub repo/blob/raw, GitLab, package registries).
+    Supports both direct file URLs and repository root URLs paired with a target manifest filename.
     """
     body = await request.json()
     url = (body.get("url") or "").strip()
+    target_filename = (body.get("filename") or "requirements.txt").strip() or "requirements.txt"
+
     if not url:
         raise HTTPException(status_code=400, detail="URL is required.")
 
-    # Automatically transform GitHub web UI URLs into raw content URLs
-    # e.g., https://github.com/psf/requests/blob/main/requirements.txt -> https://raw.githubusercontent.com/psf/requests/main/requirements.txt
-    if "github.com" in url and "/blob/" in url:
-        url = url.replace("github.com", "raw.githubusercontent.com").replace("/blob/", "/")
+    # Allow shorthand GitHub owner/repo input
+    if "://" not in url and "/" in url and "." not in url.split("/")[0]:
+        url = f"https://github.com/{url.lstrip('/')}"
 
-    import urllib.request
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise HTTPException(status_code=400, detail="Please enter a valid http:// or https:// URL.")
+
     try:
-        req = urllib.request.Request(
-            url,
-            headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 SBOMGuard/2.0",
-                "Accept": "text/plain,application/json,application/xml,text/xml,*/*",
-            },
-        )
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            raw_bytes = resp.read()
-            content = raw_bytes.decode("utf-8", errors="replace")
-            # Extract clean filename from URL path
-            path_part = url.split("?")[0].rstrip("/")
-            filename = path_part.split("/")[-1] or "manifest.txt"
-            return {
-                "status": "success",
-                "data": {
-                    "filename": filename,
-                    "content": content,
-                    "source_url": url,
-                },
-            }
-    except Exception as e:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unable to fetch manifest from remote website: {str(e)}",
-        )
+        import certifi
+        ssl_verify: ssl.SSLContext | bool = ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        ssl_verify = True
+
+    headers = {
+        "User-Agent": "Mozilla/5.0 (compatible; SBOMGuard/2.0)",
+        "Accept": "text/plain,application/json,application/xml,text/xml,*/*",
+    }
+
+    candidates = _build_manifest_candidate_urls(url, target_filename)
+    last_error = "Manifest file could not be downloaded."
+
+    try:
+        # Prefer IPv4 transport to avoid macOS Python IPv6 stalls, with standard fallback
+        timeout_cfg = httpx.Timeout(15.0, connect=8.0)
+        async with httpx.AsyncClient(
+            timeout=timeout_cfg,
+            follow_redirects=True,
+            verify=ssl_verify,
+            transport=httpx.AsyncHTTPTransport(local_address="0.0.0.0"),
+        ) as client:
+            for candidate in candidates:
+                try:
+                    resp = await client.get(candidate, headers=headers)
+                    if resp.status_code == 404:
+                        last_error = f"404 Not Found at {candidate}"
+                        continue
+                    resp.raise_for_status()
+
+                    content = resp.text
+                    ctype = resp.headers.get("content-type", "")
+                    if _looks_like_html(ctype, content) and not candidate.lower().endswith(".html"):
+                        last_error = f"URL returned an HTML webpage instead of a manifest file ({candidate})"
+                        continue
+
+                    path_part = candidate.split("?")[0].rstrip("/")
+                    filename = path_part.split("/")[-1] or target_filename
+                    return {
+                        "status": "success",
+                        "data": {
+                            "filename": filename,
+                            "content": content,
+                            "source_url": candidate,
+                        },
+                    }
+                except httpx.HTTPStatusError as exc:
+                    last_error = f"HTTP {exc.response.status_code} from {candidate}"
+                except Exception as exc:
+                    msg = str(exc).strip() or type(exc).__name__
+                    last_error = f"{msg} ({candidate})"
+    except Exception as outer_exc:
+        last_error = str(outer_exc).strip() or repr(outer_exc)
+
+    raise HTTPException(
+        status_code=400,
+        detail=f"Unable to fetch manifest from remote website: {last_error}",
+    )
 

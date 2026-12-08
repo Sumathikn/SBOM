@@ -1,6 +1,7 @@
 import {
   DashboardStats,
   SBOM,
+  SBOMFormat,
   ScanResult,
   SBOMDiff,
   RemediationGuidance,
@@ -36,7 +37,7 @@ export const api = {
   // ─── SBOM ──────────────────────────────────────────────────────────────────
   async generateSBOM(
     file: File,
-    format: "cyclonedx" | "spdx" = "cyclonedx",
+    format: SBOMFormat = "cyclonedx",
     projectName?: string
   ): Promise<any> {
     const formData = new FormData();
@@ -66,13 +67,16 @@ export const api = {
     return data.data;
   },
 
-  async fetchManifestFromUrl(url: string): Promise<{ filename: string; content: string; source_url: string }> {
+  async fetchManifestFromUrl(
+    url: string,
+    filename?: string
+  ): Promise<{ filename: string; content: string; source_url: string }> {
     const res = await fetch(`${BASE_URL}/api/v1/sbom/fetch-url`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ url }),
+      body: JSON.stringify({ url, filename }),
     });
     const data = await handleResponse<{ status: string; data: { filename: string; content: string; source_url: string } }>(res);
     return data.data;

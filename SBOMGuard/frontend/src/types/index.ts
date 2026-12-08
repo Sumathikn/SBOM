@@ -51,11 +51,13 @@ export interface RiskAssessment {
   vulnerabilities: Vulnerability[];
 }
 
+export type SBOMFormat = "cyclonedx" | "spdx" | "swid";
+
 export interface SBOM {
   id: string;
   name: string;
   version: string;
-  format: "cyclonedx" | "spdx";
+  format: SBOMFormat;
   source_file?: string;
   manifest_type?: string;
   component_count: number;

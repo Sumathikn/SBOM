@@ -8,8 +8,6 @@ import {
   Check,
   Copy,
   ArrowRight,
-  ShieldAlert,
-  X,
   FileCode,
   Terminal,
   ChevronDown,
@@ -32,15 +30,12 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Fix panel state
   const [activeFixIdx, setActiveFixIdx] = useState<number | null>(null);
   const [patchResult, setPatchResult] = useState<PatchResult | null>(null);
   const [generatingPatch, setGeneratingPatch] = useState(false);
-  const [copiedCmd, setCopiedCmd] = useState<number | null>(null);
   const [copiedDiff, setCopiedDiff] = useState(false);
   const [copiedUpgrade, setCopiedUpgrade] = useState(false);
 
-  // Filter state
   const [severityFilter, setSeverityFilter] = useState<string>("all");
 
   useEffect(() => {
@@ -88,7 +83,14 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
   const handleGeneratePatch = async (item: RemediationGuidance) => {
     setGeneratingPatch(true);
     try {
-      const filename = item.ecosystem === "pypi" ? "requirements.txt" : item.ecosystem === "npm" ? "package.json" : item.ecosystem === "maven" ? "pom.xml" : "manifest.txt";
+      const filename =
+        item.ecosystem === "pypi"
+          ? "requirements.txt"
+          : item.ecosystem === "npm"
+          ? "package.json"
+          : item.ecosystem === "maven"
+          ? "pom.xml"
+          : "manifest.txt";
       const content = `${item.component_name}==${item.current_version}`;
       const res = await api.generateManifestPatch(selectedScanId, filename, content);
       setPatchResult(res);
@@ -101,7 +103,6 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
 
   const selectedScan = scans.find(s => s.id === selectedScanId);
 
-  // Severity of guidance item
   const getGuidanceSeverity = (item: RemediationGuidance): string => {
     if (item.has_cisa_kev) return "critical";
     if (item.max_epss_score >= 0.5) return "critical";
@@ -114,13 +115,13 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
   const getSeverityBadge = (item: RemediationGuidance) => {
     const sev = getGuidanceSeverity(item);
     const styles: Record<string, string> = {
-      critical: "bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-400 border-rose-300 dark:border-rose-800",
-      high: "bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800",
-      medium: "bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-400 border-yellow-300 dark:border-yellow-800",
-      low: "bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-400 border-blue-300 dark:border-blue-800",
+      critical: "sev-badge-critical",
+      high: "sev-badge-high",
+      medium: "sev-badge-medium",
+      low: "sev-badge-low",
     };
     return (
-      <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${styles[sev] || styles.low}`}>
+      <span className={`text-xs font-bold uppercase px-2.5 py-0.5 rounded-md ${styles[sev] || styles.low}`}>
         {sev}
       </span>
     );
@@ -134,54 +135,54 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <Wrench className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+        <h1 className="text-[28px] lg:text-[30px] font-extrabold text-ink-primary flex items-center gap-2.5">
+          <Wrench className="w-6 h-6 text-accent-primary" />
           Fix Recommendations
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+        </h1>
+        <p className="text-[15px] text-ink-secondary mt-1">
           Select a scan, review vulnerable packages, and apply fixes with one click.
         </p>
       </div>
 
       {/* Scan Selector */}
-      <div className="glass-card p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 space-y-3">
-        <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Select Scan:</label>
+      <div className="glass-card p-5 rounded-2xl space-y-3">
+        <label className="text-sm font-semibold text-ink-primary block">Select Scan:</label>
         <div className="relative">
           <select
             value={selectedScanId}
             onChange={(e) => setSelectedScanId(e.target.value)}
-            className="w-full bg-white dark:bg-slate-900/90 text-sm text-slate-900 dark:text-slate-100 rounded-xl px-4 py-3 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-purple-500 font-mono appearance-none pr-10"
+            className="w-full bg-app-main text-sm text-ink-primary rounded-xl px-4 py-3 border border-line focus:outline-none focus:border-accent-primary font-mono appearance-none pr-10"
           >
             {scans.length > 0 ? (
               scans.map((s) => (
-                <option key={s.id} value={s.id}>
+                <option key={s.id} value={s.id} className="bg-app-main text-ink-primary">
                   {s.sbom_name || "SBOM Scan"} — {new Date(s.scanned_at).toLocaleDateString()} — {s.total_vulnerabilities} vulnerabilities
                 </option>
               ))
             ) : (
-              <option value="">No scans available — run a vulnerability scan first</option>
+              <option value="" className="bg-app-main">No scans available — run a vulnerability scan first</option>
             )}
           </select>
-          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <ChevronDown className="w-4 h-4 text-ink-muted absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
 
         {selectedScan && (
-          <div className="flex flex-wrap items-center gap-3 text-xs font-mono pt-1">
-            <span className="text-slate-500 dark:text-slate-400">
-              Total: <strong className="text-slate-900 dark:text-white">{selectedScan.total_vulnerabilities}</strong> vulnerabilities
+          <div className="flex flex-wrap items-center gap-3 text-sm font-mono pt-1">
+            <span className="text-ink-secondary">
+              Total: <strong className="text-ink-primary">{selectedScan.total_vulnerabilities}</strong> vulnerabilities
             </span>
             {selectedScan.critical_count > 0 && (
-              <span className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800 font-bold">
+              <span className="px-2.5 py-0.5 rounded-md sev-badge-critical font-bold text-xs">
                 {selectedScan.critical_count} Critical
               </span>
             )}
             {selectedScan.high_count > 0 && (
-              <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 font-bold">
+              <span className="px-2.5 py-0.5 rounded-md sev-badge-high font-bold text-xs">
                 {selectedScan.high_count} High
               </span>
             )}
             {selectedScan.medium_count > 0 && (
-              <span className="px-2 py-0.5 rounded bg-yellow-100 dark:bg-yellow-950 text-yellow-700 dark:text-yellow-400 border border-yellow-200 dark:border-yellow-800 font-bold">
+              <span className="px-2.5 py-0.5 rounded-md sev-badge-medium font-bold text-xs">
                 {selectedScan.medium_count} Medium
               </span>
             )}
@@ -192,15 +193,15 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
       {/* Severity Filter Chips */}
       {guidanceList.length > 0 && (
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Filter:</span>
+          <span className="text-sm font-semibold text-ink-secondary">Filter:</span>
           {["all", "critical", "high", "medium", "low"].map((sev) => (
             <button
               key={sev}
               onClick={() => setSeverityFilter(sev)}
-              className={`px-3 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                 severityFilter === sev
-                  ? "bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800"
-                  : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                  ? "control-active"
+                  : "bg-app-main text-ink-secondary border-line hover:text-ink-primary hover:bg-app-elevated"
               }`}
             >
               {sev === "all" ? `All (${guidanceList.length})` : sev.charAt(0).toUpperCase() + sev.slice(1)}
@@ -210,22 +211,22 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
       )}
 
       {loading && (
-        <div className="text-center py-12 text-slate-500 dark:text-slate-400 font-mono text-sm flex items-center justify-center gap-2">
-          <Loader2 className="w-5 h-5 animate-spin" />
+        <div className="text-center py-12 text-ink-secondary font-mono text-base flex items-center justify-center gap-2">
+          <Loader2 className="w-5 h-5 animate-spin text-accent-primary" />
           Loading fix recommendations...
         </div>
       )}
 
       {error && (
-        <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/80 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0" />
+        <div className="p-4 rounded-xl sev-badge-critical text-sm flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-severity-critical shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
       {/* Vulnerable Package Cards */}
       {!loading && filteredGuidance.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {filteredGuidance.map((item, idx) => {
             const originalIdx = guidanceList.indexOf(item);
             const isActive = activeFixIdx === originalIdx;
@@ -233,52 +234,49 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
             return (
               <div
                 key={idx}
-                className={`rounded-2xl border transition-all ${
+                className={`rounded-2xl glass-card transition-all ${
                   item.has_cisa_kev
-                    ? "border-rose-300 dark:border-rose-800/80 bg-white dark:bg-slate-900/60 shadow-md shadow-rose-100/50 dark:shadow-none"
+                    ? "border-[#F43F5E]/50"
                     : isActive
-                    ? "border-purple-400 dark:border-purple-600 bg-white dark:bg-slate-900/80 shadow-md shadow-purple-100/50 dark:shadow-none"
-                    : "border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 hover:border-purple-300 dark:hover:border-purple-700/50"
+                    ? "border-[var(--accent-border)]"
+                    : ""
                 }`}
               >
-                {/* Card Header */}
-                <div className="p-4 space-y-3">
+                <div className="p-5 space-y-3.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Package className="w-4 h-4 text-purple-500 dark:text-purple-400 shrink-0" />
-                        <span className="text-sm font-bold text-slate-900 dark:text-white font-mono truncate">{item.component_name}</span>
+                        <Package className="w-4 h-4 text-accent-primary shrink-0" />
+                        <span className="text-base font-bold text-ink-primary font-mono truncate">{item.component_name}</span>
                         {item.has_cisa_kev && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-400 border border-rose-300 dark:border-rose-800 flex items-center gap-0.5">
-                            <Flame className="w-2.5 h-2.5" /> KEV
+                          <span className="text-xs font-bold px-2 py-0.5 rounded-full sev-badge-critical flex items-center gap-1">
+                            <Flame className="w-3 h-3" /> KEV
                           </span>
                         )}
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-xs text-ink-secondary mt-1">
                         {item.ecosystem} • {item.vulnerabilities_count} CVE(s) fixed
                       </div>
                     </div>
                     {getSeverityBadge(item)}
                   </div>
 
-                  {/* Version Info */}
-                  <div className="flex items-center gap-2 text-xs font-mono">
-                    <span className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center gap-2.5 text-sm font-mono">
+                    <span className="px-2.5 py-1 rounded-lg bg-app-main text-ink-secondary border border-line">
                       v{item.current_version}
                     </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-purple-500 dark:text-purple-400 shrink-0" />
-                    <span className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold">
+                    <ArrowRight className="w-4 h-4 text-accent-primary shrink-0" />
+                    <span className="px-2.5 py-1 rounded-lg sev-badge-success font-semibold">
                       v{item.recommended_version}
                     </span>
                   </div>
 
-                  {/* Apply Fix Button */}
                   <button
                     onClick={() => handleApplyFix(originalIdx)}
-                    className={`w-full py-2.5 rounded-xl font-semibold text-xs transition cursor-pointer flex items-center justify-center gap-2 ${
+                    className={`w-full py-2.5 rounded-xl font-bold text-sm transition cursor-pointer flex items-center justify-center gap-2 ${
                       isActive
-                        ? "bg-purple-600 text-white hover:bg-purple-500 shadow-lg shadow-purple-500/20"
-                        : "bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 hover:bg-purple-200 dark:hover:bg-purple-900"
+                        ? "bg-accent-primary text-[var(--text-on-accent)] shadow-card"
+                        : "bg-[var(--accent-tint)] text-accent-primary border border-[var(--accent-border)] hover:bg-app-elevated"
                     }`}
                   >
                     <ArrowUpCircle className="w-4 h-4" />
@@ -286,14 +284,12 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
                   </button>
                 </div>
 
-                {/* Expanded Fix Panel */}
                 {isActive && (
-                  <div className="border-t border-purple-200 dark:border-purple-800/60 p-4 space-y-3 bg-purple-50/30 dark:bg-purple-950/10">
-                    {/* Upgrade Command */}
+                  <div className="border-t border-line p-5 space-y-3.5 bg-app-main/70 rounded-b-2xl">
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Upgrade Command</label>
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-mono text-xs">
-                        <code className="text-slate-800 dark:text-slate-300 overflow-x-auto whitespace-nowrap pr-2">
+                      <label className="text-xs font-semibold text-ink-secondary uppercase tracking-wider">Upgrade Command</label>
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-app-table-header border border-line font-mono text-sm">
+                        <code className="text-ink-primary overflow-x-auto whitespace-nowrap pr-2">
                           {item.upgrade_command}
                         </code>
                         <button
@@ -302,70 +298,67 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
                             setCopiedUpgrade(true);
                             setTimeout(() => setCopiedUpgrade(false), 2000);
                           }}
-                          className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-transparent transition shrink-0 cursor-pointer"
+                          className="p-2 rounded-lg bg-app-elevated hover:border-accent-primary text-ink-secondary border border-line transition shrink-0 cursor-pointer"
                           title="Copy upgrade command"
                         >
-                          {copiedUpgrade ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedUpgrade ? <Check className="w-4 h-4 text-severity-success" /> : <Copy className="w-4 h-4" />}
                         </button>
                       </div>
                     </div>
 
-                    {/* Generate Patch */}
                     <button
                       onClick={() => handleGeneratePatch(item)}
                       disabled={generatingPatch}
-                      className="w-full py-2 rounded-xl bg-slate-900 dark:bg-slate-800 text-white font-semibold text-xs transition cursor-pointer flex items-center justify-center gap-2 hover:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-50"
+                      className="w-full py-2.5 rounded-xl bg-app-elevated hover:border-accent-primary text-ink-primary border border-line font-semibold text-sm transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
                     >
                       {generatingPatch ? (
                         <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <Loader2 className="w-4 h-4 animate-spin text-accent-primary" />
                           Generating Diff...
                         </>
                       ) : (
                         <>
-                          <GitPullRequest className="w-3.5 h-3.5" />
+                          <GitPullRequest className="w-4 h-4 text-accent-primary" />
                           Generate Git Diff
                         </>
                       )}
                     </button>
 
-                    {/* Patch Result */}
                     {patchResult && (
-                      <div className="space-y-2">
+                      <div className="space-y-2.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1">
-                            <FileCode className="w-3 h-3" /> Unified Diff
+                          <span className="text-xs font-semibold text-ink-secondary uppercase tracking-wider flex items-center gap-1.5">
+                            <FileCode className="w-3.5 h-3.5 text-accent-primary" /> Unified Diff
                           </span>
                           <button
                             onClick={() => copyText(patchResult.unified_diff, setCopiedDiff)}
-                            className="text-[10px] text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 flex items-center gap-1 font-mono cursor-pointer"
+                            className="text-xs text-accent-primary hover:text-accent-secondary flex items-center gap-1 font-mono cursor-pointer"
                           >
-                            {copiedDiff ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                            {copiedDiff ? <Check className="w-3.5 h-3.5 text-severity-success" /> : <Copy className="w-3.5 h-3.5" />}
                             {copiedDiff ? "Copied!" : "Copy Diff"}
                           </button>
                         </div>
-                        <div className="p-3 rounded-xl bg-slate-900 text-slate-200 dark:bg-slate-950 font-mono text-[11px] border border-slate-700 dark:border-slate-800 max-h-40 overflow-y-auto">
-                          <pre className="text-slate-300 whitespace-pre">
+                        <div className="p-3.5 rounded-xl bg-app-table-header text-ink-primary font-mono text-xs border border-line max-h-48 overflow-y-auto">
+                          <pre className="whitespace-pre">
                             {patchResult.unified_diff.split("\n").map((line, i) => {
-                              let color = "text-slate-400";
-                              if (line.startsWith("+")) color = "text-emerald-400 font-bold";
-                              if (line.startsWith("-")) color = "text-rose-400 font-bold";
-                              if (line.startsWith("@")) color = "text-cyan-400";
+                              let color = "text-ink-secondary";
+                              if (line.startsWith("+")) color = "text-severity-success font-bold";
+                              if (line.startsWith("-")) color = "text-severity-critical font-bold";
+                              if (line.startsWith("@")) color = "text-accent-primary";
                               return <div key={i} className={color}>{line}</div>;
                             })}
                           </pre>
                         </div>
-                        <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                          <Terminal className="w-3 h-3" />
-                          Apply locally: <code className="text-cyan-600 dark:text-cyan-400 font-mono">git apply patch.diff</code>
+                        <div className="p-2.5 rounded-lg bg-app-card border border-line text-xs text-ink-secondary flex items-center gap-2">
+                          <Terminal className="w-3.5 h-3.5 text-accent-primary" />
+                          Apply locally: <code className="text-accent-primary font-mono">git apply patch.diff</code>
                         </div>
                       </div>
                     )}
 
-                    {/* Close panel */}
                     <button
                       onClick={() => { setActiveFixIdx(null); setPatchResult(null); }}
-                      className="w-full py-1.5 rounded-lg text-[10px] text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition cursor-pointer"
+                      className="w-full py-2 rounded-lg text-xs text-ink-secondary hover:text-ink-primary transition cursor-pointer"
                     >
                       Close Fix Panel
                     </button>
@@ -378,10 +371,10 @@ export const RemediationGuidanceView: React.FC<RemediationProps> = ({ scans }) =
       )}
 
       {!loading && guidanceList.length === 0 && (
-        <div className="glass-card rounded-2xl p-12 text-center border border-slate-200/90 dark:border-slate-800 space-y-3">
-          <CheckCircle2 className="w-10 h-10 text-emerald-500 dark:text-emerald-400 mx-auto" />
-          <h3 className="text-base font-bold text-slate-900 dark:text-white">All Clear — No Vulnerable Components</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+        <div className="glass-card rounded-2xl p-12 text-center space-y-3">
+          <CheckCircle2 className="w-11 h-11 text-severity-success mx-auto" />
+          <h3 className="text-lg font-bold text-ink-primary">All Clear — No Vulnerable Components</h3>
+          <p className="text-sm text-ink-secondary max-w-md mx-auto">
             All components in the selected scan meet security policy standards. No remediation patches are currently required.
           </p>
         </div>

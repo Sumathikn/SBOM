@@ -53,7 +53,7 @@ def scan(
         ...,
         help="Path to dependency manifest (requirements.txt, package.json, pom.xml)",
     ),
-    format: str = typer.Option("cyclonedx", "--format", "-f", help="SBOM format (cyclonedx, spdx)"),
+    format: str = typer.Option("cyclonedx", "--format", "-f", help="SBOM format (cyclonedx, spdx, swid)"),
     fail_on: str = typer.Option(
         FAIL_ON_SEVERITY,
         "--fail-on",
@@ -278,12 +278,12 @@ def scan(
 @app.command()
 def generate(
     manifest_path: str = typer.Argument(..., help="Path to dependency manifest"),
-    format: str = typer.Option("cyclonedx", "--format", "-f", help="Format: cyclonedx or spdx"),
+    format: str = typer.Option("cyclonedx", "--format", "-f", help="Format: cyclonedx, spdx, or swid"),
     output: Optional[str] = typer.Option(None, "--output", "-o", help="Output file path"),
     project_name: Optional[str] = typer.Option(None, "--project", "-p", help="Project name"),
     attest: Optional[str] = typer.Option(None, "--attest", "-a", help="Output path for in-toto attestation"),
 ):
-    """Generate a standard CycloneDX 1.5 or SPDX 2.3 SBOM from a manifest file."""
+    """Generate a standard CycloneDX 1.5, SPDX 2.3, or ISO/IEC 19770-2 SWID SBOM from a manifest file."""
     path = Path(manifest_path)
     if not path.exists():
         console.print(f"[bold red]Error:[/bold red] File not found: {manifest_path}")
@@ -299,7 +299,11 @@ def generate(
     )
 
     out_file = output or f"{path.stem}-{format}.json"
-    Path(out_file).write_text(json.dumps(res["document"], indent=2), encoding="utf-8")
+    if out_file.lower().endswith(".xml") and format.lower() == "swid":
+        from sbomguard.core.formats.swid import generate_swid_xml
+        Path(out_file).write_text(generate_swid_xml(res), encoding="utf-8")
+    else:
+        Path(out_file).write_text(json.dumps(res["document"], indent=2), encoding="utf-8")
     console.print(
         f"[bold green]✅ Generated {format.upper()} SBOM:[/bold green] [cyan]{out_file}[/cyan] "
         f"({res['component_count']} components, quality score: {res['quality_score']}%)"

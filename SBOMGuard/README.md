@@ -20,7 +20,7 @@
 
 **SBOMGuard** is an automated, enterprise-grade software supply chain security framework designed to safeguard modern continuous delivery pipelines from third-party risks, zero-days, and dependency tampering. It automates:
 
-1. **Deterministic SBOM Generation** — Compliant with NTIA minimum elements in **CycloneDX v1.5** and **SPDX v2.3** formats.
+1. **Deterministic SBOM Generation** — Compliant with NTIA minimum elements in **CycloneDX v1.5**, **SPDX v2.3**, and **ISO/IEC 19770-2 SWID** (JSON & XML) formats.
 2. **High-Speed Vulnerability Correlation** — Batched lookups against OSV, NVD, and GitHub Security Advisories with Redis caching.
 3. **Active Threat Intelligence** — Real-time synchronization with **CISA Known Exploited Vulnerabilities (KEV)** catalog and **FIRST EPSS (Exploit Prediction Scoring System)**.
 4. **Intelligent Patch & Remediation Guidance** — Automated safe upgrade version resolution with SemVer drift classification, compatibility scoring, and automated Pull Request git diff generation.
@@ -56,8 +56,9 @@ All SBOM generation pipelines, URL fetching tools, file upload validators, and r
 │    SBOM Engine       │ Vulnerability Engine │       Remediation Engine          │
 │ • CycloneDX v1.5 Gen │ • OSV Batch Queries  │ • PyPI, npm, Maven Resolvers      │
 │ • SPDX v2.3 Gen      │ • CISA KEV Catalog   │ • SemVer Compatibility Scorer     │
-│ • Manifest Parsers   │ • FIRST EPSS API     │ • Automated Git Patch (diff -u)   │
-│ • Structural Differ  │ • NVD CVSS Scorer    │ • Minimum Safe vs Recommended Ver │
+│ • SWID (19770-2) Gen │ • FIRST EPSS API     │ • Automated Git Patch (diff -u)   │
+│ • Manifest Parsers   │ • NVD CVSS Scorer    │ • Minimum Safe vs Recommended Ver │
+│ • Structural Differ  │                      │                                   │
 ├──────────────────────┴──────────────────────┴───────────────────────────────────┤
 │                        Enterprise Persistence & Caching                         │
 │   • PostgreSQL 16 (SQLAlchemy 2.0 Async + asyncpg + Alembic Migrations)         │
@@ -78,9 +79,10 @@ All SBOM generation pipelines, URL fetching tools, file upload validators, and r
 ## 🚀 Key Modules & Platform Features
 
 ### 1. Deterministic SBOM Generation (`/generate`)
-- **System Browser Integration**: Dedicated horizontal options to launch **Google Chrome**, **Mozilla Firefox**, or **Apple Safari** in clean search mode without navigating away from the project workspace.
-- **Web Repository Direct Import**: Fetch manifest files directly from remote URLs or public GitHub repositories (e.g. `psf/requests`, `tiangolo/fastapi`) with automated raw file resolution.
-- **Interactive Input Modes**: Web Import, Direct Content Paste, Remote URL Fetch, and Local File Upload (.txt, .json, .xml).
+- **Tri-Standard Output Support**: Generate **CycloneDX v1.5**, **SPDX v2.3**, and **ISO/IEC 19770-2 SWID** (downloadable as JSON corpus tags or XML via `/api/v1/sbom/download/{id}?as_xml=true`).
+- **System Browser Integration**: Quick launcher buttons for **Chrome**, **Firefox**, and **Safari** to locate dependency files online.
+- **Smart Web Repository & URL Import**: Accepts direct raw file URLs, GitHub/GitLab `/blob/` URLs, or repository root URLs (e.g. `https://github.com/owner/repo` or `owner/repo` paired with `requirements.txt`, `package.json`, or `pom.xml`) using `certifi`-backed TLS verification and `Enter`-key fetch support.
+- **Interactive Input Modes**: Browse the Web, Paste Manifest, Load from URL, and Local File Upload (`.txt`, `.json`, `.xml`).
 - **Instant Pre-built Manifests**: One-click sample manifests with known historical CVEs for Python (`requirements.txt`), Node.js (`package.json`), and Java (`pom.xml`).
 
 ### 2. Vulnerability Correlation & Threat Audit (`/scan`)
@@ -191,6 +193,10 @@ sbomguard generate requirements.txt --format cyclonedx --output sbom-cyclonedx.j
 
 # Generate SPDX v2.3 JSON
 sbomguard generate pom.xml --format spdx --output sbom-spdx.json
+
+# Generate ISO/IEC 19770-2 SWID JSON or XML
+sbomguard generate requirements.txt --format swid --output sbom-swid.json
+sbomguard generate requirements.txt --format swid --output sbom-swid.xml
 ```
 
 ### 3. Compare Two SBOMs (Version Drift)
@@ -278,7 +284,12 @@ Below is the complete audit of all engineering updates, UI enhancements, and sec
 - **Alembic Migrations**: Relational schema migrations tracked and version-controlled.
 
 ### 9. DevSecOps Tooling & Universal Platform Support
-- **CLI Gatekeeping**: `sbomguard scan`, `sbomguard generate`, `sbomguard diff`, and `sbomguard version`.
+- **CLI Gatekeeping**: `sbomguard scan`, `sbomguard generate`, `sbomguard diff`, and `sbomguard version` supporting `cyclonedx`, `spdx`, and `swid`.
 - **SARIF 2.1.0 Export**: OASIS-compliant static analysis alerts export for GitHub Code Scanning.
-- **Platform Neutrality**: Removed all references to "Mac" / "macOS" across the entire codebase and documentation.
+- **Cross-Platform UX & Shortcuts**: Command Palette accessible via `Ctrl+K`, `Cmd+K`, or `/`.
+
+### 10. SWID Support, Web Fetch Reliability & UI Redesign
+- **ISO/IEC 19770-2 SWID Integration**: Added `swid.py` format generator (`generate_swid` JSON corpus + `generate_swid_xml` XML serializer), updated `SBOMFormat`, `SBOMGenerator`, `SBOMManager` diffing, API download XML export, CLI flags, UI format selector cards, Repository format filters, and `tests/test_formats_swid.py`.
+- **TLS & Repository URL Fetch Fix**: Upgraded `/api/v1/sbom/fetch-url` to use async `httpx` with `certifi` CA verification, IPv4 transport fallback, GitHub/GitLab repository & `/blob/` resolution, HTML response checks, and clear diagnostics.
+- **Dark Teal-Navy UI & Unmistakable Selection States**: Styled the console in Dark Teal-Navy (`#062634` background, `#041E2B` sidebar, `#0B3545` glass cards, `#22D3EE` / `#14B8A6` accents) and crisp high-contrast Light Mode, added custom vector shield SVG branding, manual push-layout sidebar (`w-[68px]` ↔ `w-[268px]`), responsive grid/card overflow fixes, and `.control-active` active-state styling across all selectors and filters.
 

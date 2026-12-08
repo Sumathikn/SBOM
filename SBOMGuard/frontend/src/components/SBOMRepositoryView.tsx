@@ -1,15 +1,12 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Boxes,
   FileCheck2,
   Trash2,
   Download,
   Search,
-  ExternalLink,
-  ShieldAlert,
-  GitCompare,
 } from "lucide-react";
-import { SBOM } from "../types";
+import { SBOM, SBOMFormat } from "../types";
 import { api } from "../services/api";
 
 interface SBOMRepositoryProps {
@@ -17,6 +14,7 @@ interface SBOMRepositoryProps {
   onRefresh: () => void;
   onNavigateToScan: (sbomId: string) => void;
   onNavigateToDiff: (sbomA: string) => void;
+  initialSearch?: string;
 }
 
 export const SBOMRepositoryView: React.FC<SBOMRepositoryProps> = ({
@@ -24,10 +22,17 @@ export const SBOMRepositoryView: React.FC<SBOMRepositoryProps> = ({
   onRefresh,
   onNavigateToScan,
   onNavigateToDiff,
+  initialSearch = "",
 }) => {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedFormat, setSelectedFormat] = useState<"all" | "cyclonedx" | "spdx">("all");
+  const [searchTerm, setSearchTerm] = useState(initialSearch);
+  const [selectedFormat, setSelectedFormat] = useState<"all" | SBOMFormat>("all");
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialSearch !== undefined) {
+      setSearchTerm(initialSearch);
+    }
+  }, [initialSearch]);
 
   const filtered = sboms.filter((s) => {
     const matchesSearch =
@@ -71,45 +76,45 @@ export const SBOMRepositoryView: React.FC<SBOMRepositoryProps> = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Boxes className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+          <h1 className="text-[28px] lg:text-[30px] font-extrabold text-ink-primary flex items-center gap-2.5">
+            <Boxes className="w-6 h-6 text-accent-primary" />
             Software Bill of Materials Repository
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Persisted PostgreSQL software manifests with high-cardinality PURL indexes and quality scores.
+          </h1>
+          <p className="text-[15px] text-ink-secondary mt-1">
+            Cataloged software manifests with PURL indexing and NTIA quality scoring.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-            Total Cataloged: <strong className="text-slate-900 dark:text-white">{sboms.length}</strong>
+          <span className="text-sm font-mono text-ink-secondary">
+            Total Cataloged: <strong className="text-ink-primary">{sboms.length}</strong>
           </span>
         </div>
       </div>
 
       {/* Search & Filter Toolbar */}
-      <div className="glass-card p-4 rounded-2xl border border-slate-200/90 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+      <div className="glass-card p-5 rounded-2xl flex flex-wrap items-center justify-between gap-4">
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-muted" />
           <input
             type="text"
             placeholder="Search SBOMs by name or source manifest..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500"
+            className="w-full bg-app-main text-sm text-ink-primary pl-10 pr-4 py-2.5 rounded-xl border border-line focus:outline-none focus:border-accent-primary focus:ring-2 focus:ring-accent-primary/20 placeholder:text-ink-muted"
           />
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500 dark:text-slate-400">Format:</span>
-          {(["all", "cyclonedx", "spdx"] as const).map((fmt) => (
+          <span className="text-sm text-ink-secondary">Format:</span>
+          {(["all", "cyclonedx", "spdx", "swid"] as const).map((fmt) => (
             <button
               key={fmt}
               onClick={() => setSelectedFormat(fmt)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium uppercase transition cursor-pointer ${
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold uppercase transition cursor-pointer ${
                 selectedFormat === fmt
-                  ? "bg-cyan-100 text-cyan-800 border border-cyan-300 dark:bg-cyan-500/20 dark:text-cyan-400 dark:border-cyan-500/40 font-semibold"
-                  : "bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  ? "control-active border"
+                  : "bg-app-main text-ink-secondary border border-line hover:text-ink-primary hover:bg-app-elevated"
               }`}
             >
               {fmt}
@@ -119,76 +124,76 @@ export const SBOMRepositoryView: React.FC<SBOMRepositoryProps> = ({
       </div>
 
       {/* Table */}
-      <div className="glass-card rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800">
+      <div className="glass-card rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs font-sans">
-            <thead className="bg-slate-100 dark:bg-slate-950/80 text-slate-600 dark:text-slate-400 uppercase tracking-wider font-mono text-[10px] border-b border-slate-200 dark:border-slate-800">
+          <table className="w-full text-left text-sm font-sans">
+            <thead className="bg-app-table-header text-ink-secondary uppercase tracking-wider font-mono text-xs border-b border-line">
               <tr>
-                <th className="py-3 px-4">Artifact / Release Name</th>
-                <th className="py-3 px-4">Standard</th>
-                <th className="py-3 px-4">Source File</th>
-                <th className="py-3 px-4">Components</th>
-                <th className="py-3 px-4">Quality Score</th>
-                <th className="py-3 px-4">Cataloged Date</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3.5 px-4">Artifact / Release Name</th>
+                <th className="py-3.5 px-4">Standard</th>
+                <th className="py-3.5 px-4">Source File</th>
+                <th className="py-3.5 px-4">Components</th>
+                <th className="py-3.5 px-4">Quality Score</th>
+                <th className="py-3.5 px-4">Cataloged Date</th>
+                <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800/60 font-mono">
+            <tbody className="divide-y divide-line-subtle font-mono">
               {filtered.length > 0 ? (
                 filtered.map((s) => (
-                  <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition">
-                    <td className="py-3.5 px-4 font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <FileCheck2 className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0" />
+                  <tr key={s.id} className="hover:bg-app-table-hover transition">
+                    <td className="py-4 px-4 font-bold text-ink-primary flex items-center gap-2.5">
+                      <FileCheck2 className="w-4 h-4 text-accent-primary shrink-0" />
                       <span>{s.name}</span>
                     </td>
-                    <td className="py-3.5 px-4 uppercase text-cyan-600 dark:text-cyan-400 font-semibold">{s.format}</td>
-                    <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300">{s.source_file || "n/a"}</td>
-                    <td className="py-3.5 px-4 text-slate-800 dark:text-slate-200 font-bold">{s.component_count}</td>
-                    <td className="py-3.5 px-4">
-                      <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 text-[11px] font-bold">
+                    <td className="py-4 px-4 uppercase text-accent-secondary font-semibold">{s.format}</td>
+                    <td className="py-4 px-4 text-ink-secondary">{s.source_file || "n/a"}</td>
+                    <td className="py-4 px-4 text-ink-primary font-bold tabular-nums">{s.component_count}</td>
+                    <td className="py-4 px-4">
+                      <span className="px-2.5 py-1 rounded-md sev-badge-success text-xs font-bold tabular-nums">
                         {s.quality_score}%
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">
+                    <td className="py-4 px-4 text-ink-secondary">
                       {new Date(s.created_at).toLocaleDateString()}
                     </td>
-                    <td className="py-3.5 px-4 text-right space-x-1 font-sans">
+                    <td className="py-4 px-4 text-right space-x-1.5 font-sans">
                       <button
                         onClick={() => onNavigateToScan(s.id)}
-                        className="px-2.5 py-1 rounded bg-rose-100 hover:bg-rose-200 dark:bg-rose-950 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800 text-[11px] font-medium transition cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg sev-badge-critical hover:bg-[#F43F5E]/25 text-xs font-semibold transition cursor-pointer"
                         title="Scan For Vulnerabilities"
                       >
                         Scan
                       </button>
                       <button
                         onClick={() => onNavigateToDiff(s.id)}
-                        className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 text-[11px] font-medium transition cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-app-elevated hover:border-accent-primary text-ink-primary border border-line text-xs font-semibold transition cursor-pointer"
                         title="Compare Diff"
                       >
                         Diff
                       </button>
                       <button
                         onClick={() => downloadJson(s.id, s.name)}
-                        className="p-1 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 transition inline-block align-middle cursor-pointer"
+                        className="p-2 rounded-lg bg-app-elevated hover:border-accent-primary text-ink-secondary hover:text-accent-primary border border-line transition inline-block align-middle cursor-pointer"
                         title="Download JSON Document"
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        <Download className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleDelete(s.id)}
                         disabled={deletingId === s.id}
-                        className="p-1 rounded bg-slate-100 hover:bg-rose-100 dark:bg-slate-900 dark:hover:bg-rose-950 text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 border border-slate-200 dark:border-slate-800 transition inline-block align-middle disabled:opacity-50 cursor-pointer"
+                        className="p-2 rounded-lg bg-app-elevated hover:bg-[#F43F5E]/20 text-ink-secondary hover:text-severity-critical border border-line transition inline-block align-middle disabled:opacity-50 cursor-pointer"
                         title="Delete SBOM"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7} className="text-center py-10 text-slate-500 font-sans">
-                    No SBOMs found. Use "Generate SBOM" to ingest your first manifest.
+                  <td colSpan={7} className="text-center py-10 text-ink-secondary font-sans">
+                    No SBOMs found. Use &ldquo;Generate SBOM&rdquo; to ingest your first manifest.
                   </td>
                 </tr>
               )}

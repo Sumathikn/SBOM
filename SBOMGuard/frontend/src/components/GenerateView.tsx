@@ -14,19 +14,12 @@ import {
   FileText,
   Package,
   Coffee,
-  Hexagon,
   ExternalLink,
   Search,
   Compass,
-  ArrowRight,
-  Code2,
-  Laptop,
-  ArrowLeft,
-  X,
-  Copy,
-  Check,
 } from "lucide-react";
 import { api } from "../services/api";
+import { SBOMFormat } from "../types";
 
 interface GenerateViewProps {
   onSuccess: () => void;
@@ -110,85 +103,38 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
   const [file, setFile] = useState<File | null>(null);
   const [manifestText, setManifestText] = useState("");
   const [manifestFilename, setManifestFilename] = useState("requirements.txt");
-  const [format, setFormat] = useState<"cyclonedx" | "spdx">("cyclonedx");
+  const [format, setFormat] = useState<SBOMFormat>("cyclonedx");
   const [projectName, setProjectName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<any | null>(null);
 
-  // Web Browser / Online Selection State
   const [customWebUrl, setCustomWebUrl] = useState("");
   const [customRepoQuery, setCustomRepoQuery] = useState("");
   const [customRepoFile, setCustomRepoFile] = useState("requirements.txt");
   const [fetchingWebFile, setFetchingWebFile] = useState(false);
-  const [selectedWebSource, setSelectedWebSource] = useState<string | null>(null);
 
-  // Drag-and-drop state
   const [isDragging, setIsDragging] = useState(false);
   const dropRef = useRef<HTMLLabelElement>(null);
   const manifestEditorRef = useRef<HTMLDivElement>(null);
 
-  // Open external system browser (Google Chrome, Firefox, or Safari) to search files
   const openInBrowser = (url: string = "https://www.google.com", browserName: string = "Google Chrome") => {
     api.openInSystemBrowser(url, browserName);
-  };
-
-  const handlePasteFromClipboard = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      if (!text || !text.trim()) {
-        setError("Clipboard is empty. Copy your manifest (.txt, .json, or .xml) in your browser first.");
-        return;
-      }
-      setManifestText(text);
-      // Auto-detect format
-      const trimmed = text.trim();
-      let detectedName = "requirements.txt";
-      if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
-        detectedName = "package.json";
-      } else if (trimmed.startsWith("<")) {
-        detectedName = "pom.xml";
-      } else {
-        detectedName = "requirements.txt";
-      }
-      setManifestFilename(detectedName);
-      setInputMode("paste");
-      setError(null);
-      if (manifestEditorRef.current) {
-        manifestEditorRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
-    } catch {
-      setInputMode("paste");
-      setError("Please paste your manifest content directly into the editor below (Cmd+V / Ctrl+V).");
-    }
   };
 
   const handleFetchFromWeb = async (url: string, repoName?: string, filename?: string) => {
     setFetchingWebFile(true);
     setError(null);
     try {
-      const data = await api.fetchManifestFromUrl(url);
+      const data = await api.fetchManifestFromUrl(url, filename);
       setManifestText(data.content);
       const cleanFilename = filename || data.filename || "manifest.txt";
       setManifestFilename(cleanFilename);
-      setSelectedWebSource(url);
       if (!projectName) {
         setProjectName(repoName || cleanFilename.split(".")[0]);
       }
     } catch (err: any) {
-      // Fallback: try direct browser fetch if backend fetch fails
-      try {
-        const directRes = await fetch(url);
-        if (!directRes.ok) throw new Error(`HTTP ${directRes.status}`);
-        const text = await directRes.text();
-        setManifestText(text);
-        const cleanFilename = filename || url.split("/").pop() || "manifest.txt";
-        setManifestFilename(cleanFilename);
-        setSelectedWebSource(url);
-        if (!projectName) setProjectName(repoName || cleanFilename.split(".")[0]);
-      } catch (directErr: any) {
-        setError(`Could not fetch from website (${err.message}). You can open the file in Chrome/Safari using the link button and paste its contents.`);
-      }
+      setError(`Could not fetch from website (${err.message || "Network error"}). You can copy the file contents from your browser and paste below.`);
     } finally {
       setFetchingWebFile(false);
     }
@@ -197,16 +143,19 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
   const handleCustomRepoFetch = () => {
     const query = customRepoQuery.trim();
     if (!query) {
-      setError("Please enter a web URL or GitHub repository (e.g. psf/requests, expressjs/express).");
+      setError("Please enter a valid GitHub repo or manifest URL (e.g. https://github.com/owner/repo or raw file URL).");
       return;
     }
-    if (query.startsWith("http://") || query.startsWith("https://")) {
-      handleFetchFromWeb(query);
-    } else {
-      const cleanedRepo = query.replace(/^github\.com\//, "").replace(/\/$/, "");
-      const rawUrl = `https://raw.githubusercontent.com/${cleanedRepo}/main/${customRepoFile}`;
-      handleFetchFromWeb(rawUrl, cleanedRepo.split("/")[1] || cleanedRepo, customRepoFile);
-    }
+    const normalized =
+      query.startsWith("http://") || query.startsWith("https://")
+        ? query
+        : query.includes("/") && !query.split("/")[0].includes(".")
+        ? `https://github.com/${query.replace(/^\/+/, "")}`
+        : `https://${query}`;
+
+    const repoMatch = normalized.match(/github\.com\/[^/]+\/([^/]+)/i);
+    const inferredProject = repoMatch ? repoMatch[1].replace(/\.git$/i, "") : undefined;
+    handleFetchFromWeb(normalized, inferredProject, customRepoFile);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -310,205 +259,200 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
     a.click();
   };
 
-  const inputModes: { id: InputMode; label: string; icon: React.ReactNode; desc: string; badge?: string }[] = [
-    { id: "web", label: "Browse the Web", icon: <Globe className="w-4 h-4 text-cyan-500" />, desc: "Search and fetch from websites", badge: "Recommended" },
+  const inputModes: { id: InputMode; label: string; icon: React.ReactNode; desc: string }[] = [
+    { id: "web", label: "Browse the Web", icon: <Globe className="w-4 h-4 text-accent-primary" />, desc: "Search and fetch from websites" },
     { id: "paste", label: "Paste Manifest", icon: <ClipboardPaste className="w-4 h-4" />, desc: "Paste file content directly" },
     { id: "url", label: "Load from URL", icon: <Compass className="w-4 h-4" />, desc: "Fetch raw URL" },
     { id: "upload", label: "Local File Upload", icon: <FileUp className="w-4 h-4" />, desc: "Upload from system" },
   ];
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="w-full space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-          <UploadCloud className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+        <h1 className="text-[28px] lg:text-[30px] font-extrabold text-ink-primary flex items-center gap-2.5">
+          <UploadCloud className="w-6 h-6 text-accent-primary" />
           Automated SBOM Generator
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-          Browse the web and select manifest files directly from open-source repositories, or upload local files to generate standard CycloneDX and SPDX SBOMs.
+        </h1>
+        <p className="text-[15px] text-ink-secondary mt-1">
+          Browse the web to locate dependency files or upload local manifests (.txt, .json, .xml) to generate standard CycloneDX, SPDX, and SWID SBOMs.
         </p>
       </div>
 
       {/* Quick Start Samples Bar */}
-      <div className="glass-card rounded-2xl p-5 border border-slate-200/90 dark:border-slate-800 space-y-3">
-        <div className="flex items-center justify-between">
+      <div className="glass-card rounded-2xl p-5 space-y-3.5">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <Zap className="w-4 h-4 text-amber-500" />
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">Quick Start Samples</span>
+            <Zap className="w-4 h-4 text-severity-medium" />
+            <span className="text-sm font-bold text-ink-primary uppercase tracking-wider">Quick Start Samples</span>
           </div>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">Pre-built manifests with CVE vulnerabilities</span>
+          <span className="text-xs text-ink-secondary">Pre-built manifests with CVE vulnerabilities</span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {Object.entries(SAMPLE_MANIFESTS).map(([key, sample]) => (
             <button
               key={key}
               type="button"
               onClick={() => loadSample(key)}
-              className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-cyan-400 dark:hover:border-cyan-500 hover:bg-cyan-50 dark:hover:bg-cyan-950/20 text-xs font-medium text-slate-700 dark:text-slate-300 transition cursor-pointer group"
+              className="flex items-center gap-3 px-4 py-3 rounded-xl bg-app-main border border-line hover:border-accent-primary hover:bg-app-elevated text-sm font-medium text-ink-primary transition cursor-pointer group min-w-0"
             >
-              <span className="text-slate-400 dark:text-slate-500 group-hover:text-cyan-500 transition">{sample.icon}</span>
-              <div className="text-left">
-                <div className="font-semibold">{sample.label}</div>
-                <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono">{sample.filename}</div>
+              <span className="text-ink-secondary group-hover:text-accent-primary transition shrink-0">{sample.icon}</span>
+              <div className="text-left min-w-0 flex-1">
+                <div className="font-semibold text-ink-primary truncate">{sample.label}</div>
+                <div className="text-xs text-ink-secondary font-mono truncate">{sample.filename}</div>
               </div>
             </button>
           ))}
         </div>
       </div>
 
-      <div ref={manifestEditorRef} className="glass-card rounded-2xl p-6 border border-slate-200/90 dark:border-slate-800 space-y-6">
+      <div ref={manifestEditorRef} className="glass-card rounded-2xl p-6 space-y-6">
         <form onSubmit={handleGenerate} className="space-y-6">
 
           {/* Input Mode Selector */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          <div className="space-y-2.5">
+            <label className="text-sm font-semibold text-ink-primary block">
               Select Input Method:
             </label>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {inputModes.map((mode) => (
                 <button
                   key={mode.id}
                   type="button"
                   onClick={() => setInputMode(mode.id)}
-                  className={`flex flex-col items-center gap-1.5 px-3 py-3 rounded-xl border text-xs font-semibold transition cursor-pointer relative ${
+                  className={`flex flex-col items-center justify-center gap-1.5 px-4 py-3.5 rounded-xl border text-sm font-semibold transition cursor-pointer text-center ${
                     inputMode === mode.id
-                      ? "bg-cyan-100 text-cyan-800 border-cyan-400 dark:bg-cyan-500/20 dark:text-cyan-300 dark:border-cyan-500 shadow-sm font-bold"
-                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                      ? "control-active"
+                      : "bg-app-main text-ink-secondary border-line hover:text-ink-primary hover:bg-app-elevated"
                   }`}
                 >
-                  {mode.badge && (
-                    <span className="absolute -top-2 right-2 text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-cyan-600 text-white">
-                      {mode.badge}
-                    </span>
-                  )}
-                  <span className="flex items-center gap-1.5">
-                    {mode.icon}
-                    {mode.label}
+                  <span className="flex items-center justify-center gap-2">
+                    <span className="shrink-0">{mode.icon}</span>
+                    <span>{mode.label}</span>
                   </span>
-                  <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500 text-center">{mode.desc}</span>
+                  <span className="text-xs font-normal text-ink-secondary control-subtext">{mode.desc}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* MODE 1: BROWSE WEB & REPOSITORIES DIRECTLY */}
+          {/* MODE 1: BROWSE WEB */}
           {inputMode === "web" && (
-            <div className="space-y-5 animate-in fade-in duration-200">
-              {/* Browser Options Bar: Chrome, Firefox, Safari (Theme from original design) */}
-              <div className="p-4 rounded-2xl bg-cyan-50/70 dark:bg-cyan-950/20 border border-cyan-200/80 dark:border-cyan-800/40 space-y-3">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/60 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 shadow-sm">
-                      <Globe className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        Browse the Web for Manifest Files
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Click to launch Google Chrome, Firefox, or Safari to search for dependency files online (.txt, .json, .xml)
-                      </p>
-                    </div>
+            <div className="space-y-5">
+              {/* Browser Options Bar: Chrome, Firefox, Safari */}
+              <div className="p-5 rounded-2xl bg-[var(--accent-tint)] border border-[var(--accent-border)] space-y-4 overflow-hidden">
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-app-card border border-[var(--accent-border)] flex items-center justify-center text-accent-primary shrink-0">
+                    <Globe className="w-5 h-5" />
                   </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-lg font-bold text-ink-primary">
+                      Browse the Web for Manifest Files
+                    </h3>
+                    <p className="text-sm text-ink-secondary mt-0.5 leading-relaxed">
+                      Click to launch Google Chrome, Firefox, or Safari to search for dependency files online (.txt, .json, .xml)
+                    </p>
+                  </div>
+                </div>
 
-                  <div className="flex items-center gap-2 flex-nowrap overflow-x-auto shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => openInBrowser("https://www.google.com", "Google Chrome")}
-                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white font-semibold text-xs transition shadow-md shadow-cyan-500/20 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <span>Open in Chrome</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openInBrowser("https://www.google.com", "Firefox")}
-                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white font-semibold text-xs transition shadow-md shadow-cyan-500/20 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <span>Open in Firefox</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openInBrowser("https://www.google.com", "Safari")}
-                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 text-white font-semibold text-xs transition shadow-md shadow-cyan-500/20 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <span>Open in Safari</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                <div className="flex flex-wrap items-center gap-2.5 sm:pl-[58px]">
+                  <button
+                    type="button"
+                    onClick={() => openInBrowser("https://www.google.com", "Google Chrome")}
+                    className="px-4 py-2.5 rounded-xl btn-gradient text-sm shadow-card flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Open in Chrome</span>
+                    <ExternalLink className="w-4 h-4 shrink-0" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openInBrowser("https://www.google.com", "Firefox")}
+                    className="px-4 py-2.5 rounded-xl btn-gradient text-sm shadow-card flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Open in Firefox</span>
+                    <ExternalLink className="w-4 h-4 shrink-0" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openInBrowser("https://www.google.com", "Safari")}
+                    className="px-4 py-2.5 rounded-xl btn-gradient text-sm shadow-card flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Open in Safari</span>
+                    <ExternalLink className="w-4 h-4 shrink-0" />
+                  </button>
                 </div>
               </div>
 
-              {/* Web Repository Search / Direct Import */}
-              <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 font-bold">
-                    <Globe className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-                    Enter Web URL or Repository:
+              {/* Direct Web Manifest URL Fetch */}
+              <div className="p-5 rounded-xl bg-app-main border border-line space-y-3 overflow-hidden">
+                <label className="text-sm font-semibold text-ink-primary flex items-center justify-between flex-wrap gap-2">
+                  <span className="flex items-center gap-2 font-bold">
+                    <Globe className="w-4 h-4 text-accent-primary shrink-0" />
+                    Enter Manifest Web URL:
                   </span>
-                  <span className="text-[10px] text-slate-400 font-normal">Supports .txt, .json, .xml manifests</span>
+                  <span className="text-xs text-ink-secondary font-normal">Supports .txt, .json, .xml manifests</span>
                 </label>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="flex-1 relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <div className="flex flex-col lg:flex-row gap-2.5">
+                  <div className="flex-1 min-w-0 relative">
+                    <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={customRepoQuery}
                       onChange={(e) => setCustomRepoQuery(e.target.value)}
-                      placeholder="e.g. psf/requests, tiangolo/fastapi, or raw file URL"
-                      className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleCustomRepoFetch();
+                        }
+                      }}
+                      placeholder="https://example.com/path/to/requirements.txt"
+                      className="w-full min-w-0 pl-10 pr-3.5 py-2.5 bg-app-card text-sm font-mono text-ink-primary rounded-xl border border-line focus:outline-none focus:border-accent-primary focus:ring-2 focus:ring-accent-primary/20 placeholder:text-ink-muted"
                     />
                   </div>
-                  <select
-                    value={customRepoFile}
-                    onChange={(e) => setCustomRepoFile(e.target.value)}
-                    className="bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 rounded-xl px-3 py-2 border border-slate-200 dark:border-slate-700 font-mono"
-                  >
-                    <option value="requirements.txt">requirements.txt (.txt)</option>
-                    <option value="package.json">package.json (.json)</option>
-                    <option value="pom.xml">pom.xml (.xml)</option>
-                  </select>
-                  <button
-                    type="button"
-                    onClick={handleCustomRepoFetch}
-                    disabled={fetchingWebFile || !customRepoQuery.trim()}
-                    className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs transition shadow-md shadow-cyan-500/20 disabled:opacity-50 cursor-pointer flex items-center gap-1.5 shrink-0"
-                  >
-                    {fetchingWebFile ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-                    <span>Fetch File</span>
-                  </button>
-                  {customRepoQuery.trim() && (
+                  <div className="flex flex-col sm:flex-row gap-2.5 lg:shrink-0">
+                    <select
+                      value={customRepoFile}
+                      onChange={(e) => setCustomRepoFile(e.target.value)}
+                      className="w-full sm:w-auto bg-app-card text-sm text-ink-primary rounded-xl px-3.5 py-2.5 border border-line font-mono"
+                    >
+                      <option value="requirements.txt" className="bg-app-main">requirements.txt (.txt)</option>
+                      <option value="package.json" className="bg-app-main">package.json (.json)</option>
+                      <option value="pom.xml" className="bg-app-main">pom.xml (.xml)</option>
+                    </select>
                     <button
                       type="button"
-                      onClick={() => openInBrowser(customRepoQuery.startsWith("http") ? customRepoQuery : `https://github.com/${customRepoQuery.trim().replace(/^github\.com\//, "")}`)}
-                      className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition cursor-pointer"
-                      title="Open in Browser"
+                      onClick={handleCustomRepoFetch}
+                      disabled={fetchingWebFile || !customRepoQuery.trim()}
+                      className="w-full sm:w-auto justify-center px-5 py-2.5 rounded-xl btn-gradient text-sm shadow-card disabled:opacity-50 cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
                     >
-                      <ExternalLink className="w-4 h-4" />
+                      {fetchingWebFile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                      <span>Fetch File</span>
                     </button>
-                  )}
+                  </div>
                 </div>
               </div>
 
-              {/* Live Manifest Preview once selected */}
               {manifestText && (
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-cyan-400/50 dark:border-cyan-500/40 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4" />
-                      Manifest Selected from Web: <code className="font-mono">{manifestFilename}</code>
-                    </span>
-                    <span className="text-[10px] font-mono text-slate-500">
-                      {manifestText.split("\n").filter(Boolean).length} dependencies found
+                <div className="p-5 rounded-xl bg-app-main border border-[var(--accent-border)] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center flex-wrap gap-2 min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-[var(--sev-success-text)] shrink-0" />
+                      <span className="text-sm font-bold text-[var(--sev-success-text)]">
+                        Manifest Selected from Web:
+                      </span>
+                      <code className="px-2.5 py-0.5 rounded-md bg-app-card border border-line font-mono text-xs font-semibold text-ink-primary">
+                        {manifestFilename}
+                      </code>
+                    </div>
+                    <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-md bg-app-card border border-line text-ink-secondary whitespace-nowrap shrink-0 self-start sm:self-auto">
+                      {manifestText.split("\n").filter(Boolean).length} lines loaded
                     </span>
                   </div>
                   <textarea
                     rows={6}
                     value={manifestText}
                     onChange={(e) => setManifestText(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 font-mono text-xs text-slate-900 dark:text-slate-200 p-3 rounded-lg border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-cyan-500 resize-y"
+                    className="w-full bg-app-table-header font-mono text-sm text-ink-primary p-3.5 rounded-lg border border-line focus:outline-none focus:border-accent-primary resize-y"
                   />
                 </div>
               )}
@@ -517,9 +461,9 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
 
           {/* MODE 2: PASTE MANIFEST */}
           {inputMode === "paste" && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="text-sm font-semibold text-ink-primary block">
                   Manifest Filename:
                 </label>
                 <select
@@ -528,22 +472,22 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
                     setManifestFilename(e.target.value);
                     if (!projectName) setProjectName(e.target.value.split(".")[0]);
                   }}
-                  className="w-full bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 rounded-xl px-4 py-2.5 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500 font-mono"
+                  className="w-full bg-app-main text-sm text-ink-primary rounded-xl px-4 py-3 border border-line focus:outline-none focus:border-accent-primary font-mono"
                 >
-                  <option value="requirements.txt">requirements.txt (.txt - Python)</option>
-                  <option value="package.json">package.json (.json - Node.js)</option>
-                  <option value="pom.xml">pom.xml (.xml - Java/Maven)</option>
+                  <option value="requirements.txt" className="bg-app-main">requirements.txt (.txt - Python)</option>
+                  <option value="package.json" className="bg-app-main">package.json (.json - Node.js)</option>
+                  <option value="pom.xml" className="bg-app-main">pom.xml (.xml - Java/Maven)</option>
                 </select>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="text-sm font-semibold text-ink-primary block">
                   Paste Manifest Content:
                 </label>
                 <textarea
                   rows={10}
                   value={manifestText}
                   onChange={(e) => setManifestText(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-slate-200 p-4 rounded-xl border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-cyan-500 resize-y"
+                  className="w-full bg-app-main font-mono text-sm text-ink-primary p-4 rounded-xl border border-line focus:outline-none focus:border-accent-primary resize-y placeholder:text-ink-muted"
                   placeholder={
                     manifestFilename === "package.json"
                       ? `{\n  "dependencies": {\n    "express": "^4.18.2",\n    "axios": "^1.6.5"\n  }\n}`
@@ -560,25 +504,31 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
           {inputMode === "url" && (
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="text-sm font-semibold text-ink-primary block">
                   Raw File URL:
                 </label>
-                <p className="text-[10px] text-slate-400 dark:text-slate-500">
-                  Paste a raw file URL from GitHub, GitLab, or any public source (e.g. <code className="font-mono text-cyan-600 dark:text-cyan-400">raw.githubusercontent.com/.../requirements.txt</code>)
+                <p className="text-xs text-ink-secondary">
+                  Paste any public raw file URL (supports <code className="font-mono text-accent-primary">.txt</code>, <code className="font-mono text-accent-primary">.json</code>, <code className="font-mono text-accent-primary">.xml</code>)
                 </p>
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2.5">
                   <input
                     type="url"
                     value={customWebUrl}
                     onChange={(e) => setCustomWebUrl(e.target.value)}
-                    placeholder="https://raw.githubusercontent.com/user/repo/main/requirements.txt"
-                    className="flex-1 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 rounded-xl px-4 py-2.5 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500 font-mono"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (customWebUrl.trim()) handleFetchFromWeb(customWebUrl);
+                      }
+                    }}
+                    placeholder="https://example.com/manifest/requirements.txt"
+                    className="flex-1 min-w-0 bg-app-main text-sm text-ink-primary rounded-xl px-4 py-3 border border-line focus:outline-none focus:border-accent-primary font-mono placeholder:text-ink-muted"
                   />
                   <button
                     type="button"
                     onClick={() => handleFetchFromWeb(customWebUrl)}
                     disabled={fetchingWebFile || !customWebUrl.trim()}
-                    className="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs transition shadow-lg shadow-cyan-500/20 disabled:opacity-50 cursor-pointer flex items-center gap-2"
+                    className="w-full sm:w-auto justify-center px-5 py-3 rounded-xl btn-gradient text-sm shadow-card disabled:opacity-50 cursor-pointer flex items-center gap-2 shrink-0 whitespace-nowrap"
                   >
                     {fetchingWebFile ? (
                       <>
@@ -592,30 +542,20 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
                       </>
                     )}
                   </button>
-                  {customWebUrl.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => openInBrowser(customWebUrl)}
-                      className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition cursor-pointer"
-                      title="Open URL in Chrome / Safari"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                    </button>
-                  )}
                 </div>
               </div>
 
               {manifestText && (
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  <label className="text-sm font-semibold text-[var(--sev-success-text)] flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
                     Content fetched successfully — {manifestFilename}
                   </label>
                   <textarea
                     rows={6}
                     value={manifestText}
                     onChange={(e) => setManifestText(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-950 font-mono text-xs text-slate-900 dark:text-slate-200 p-4 rounded-xl border border-emerald-300 dark:border-emerald-800 focus:outline-none focus:border-cyan-500 resize-y"
+                    className="w-full bg-app-main font-mono text-sm text-ink-primary p-4 rounded-xl border border-[#34D399]/40 focus:outline-none focus:border-accent-primary resize-y"
                   />
                 </div>
               )}
@@ -624,11 +564,10 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
 
           {/* MODE 4: LOCAL FILE UPLOAD */}
           {inputMode === "upload" && (
-            <div className="space-y-3">
-              {/* Note pointing to Web selection */}
-              <div className="p-3 rounded-xl bg-cyan-50 dark:bg-cyan-950/30 border border-cyan-200 dark:border-cyan-800/50 flex items-center justify-between text-xs text-cyan-800 dark:text-cyan-300">
+            <div className="space-y-3.5">
+              <div className="p-3.5 rounded-xl bg-[var(--accent-tint)] border border-[var(--accent-border)] flex items-center justify-between text-sm text-ink-primary">
                 <span className="flex items-center gap-2">
-                  <Globe className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                  <Globe className="w-4 h-4 text-accent-primary" />
                   Want to select directly from websites instead of local files?
                 </span>
                 <button
@@ -637,14 +576,14 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
                     setInputMode("web");
                     openInBrowser("https://www.google.com");
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-cyan-600 text-white font-semibold text-[11px] hover:bg-cyan-500 transition cursor-pointer flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-lg bg-accent-primary hover:bg-accent-secondary text-[var(--text-on-accent)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5"
                 >
-                  <Globe className="w-3 h-3" />
+                  <Globe className="w-3.5 h-3.5" />
                   Browse the Web ↗
                 </button>
               </div>
 
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="text-sm font-semibold text-ink-primary block">
                 Select Dependency Manifest from Local System:
               </label>
               <label
@@ -655,10 +594,10 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
                 onDrop={handleDrop}
                 className={`block border-2 border-dashed rounded-2xl p-10 text-center transition cursor-pointer relative select-none ${
                   isDragging
-                    ? "border-cyan-400 bg-cyan-50/60 dark:bg-cyan-950/30 scale-[1.01] shadow-lg shadow-cyan-500/10"
+                    ? "border-accent-primary bg-[var(--accent-tint)] scale-[1.01]"
                     : file
-                    ? "border-cyan-500 bg-cyan-50/50 dark:bg-cyan-950/20"
-                    : "border-slate-300 dark:border-slate-700 hover:border-cyan-500 bg-slate-50 dark:bg-slate-900/40"
+                    ? "border-[var(--accent-border)] bg-[var(--accent-tint)]"
+                    : "border-line hover:border-accent-primary bg-app-main"
                 }`}
               >
                 <input
@@ -671,31 +610,31 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
 
                 {isDragging ? (
                   <>
-                    <UploadCloud className="w-12 h-12 text-cyan-500 mx-auto mb-3 animate-bounce" />
-                    <div className="text-sm font-bold text-cyan-700 dark:text-cyan-300">Drop your manifest file here</div>
+                    <UploadCloud className="w-12 h-12 text-accent-primary mx-auto mb-3 animate-bounce" />
+                    <div className="text-base font-bold text-accent-primary">Drop your manifest file here</div>
                   </>
                 ) : file ? (
                   <>
-                    <FileCheck2 className="w-10 h-10 text-cyan-600 dark:text-cyan-400 mx-auto mb-2" />
-                    <div className="text-sm font-bold text-cyan-700 dark:text-cyan-300">{file.name}</div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    <FileCheck2 className="w-11 h-11 text-accent-primary mx-auto mb-2" />
+                    <div className="text-base font-bold text-accent-primary">{file.name}</div>
+                    <p className="text-sm text-ink-secondary mt-1">
                       {(file.size / 1024).toFixed(1)} KB • Click to choose a different file
                     </p>
                   </>
                 ) : (
                   <>
-                    <UploadCloud className="w-10 h-10 text-cyan-600 dark:text-cyan-400 mx-auto mb-2" />
-                    <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                    <UploadCloud className="w-11 h-11 text-accent-primary mx-auto mb-2" />
+                    <div className="text-base font-semibold text-ink-primary">
                       Click to choose a local file, or drop file here
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    <p className="text-sm text-ink-secondary mt-1">
                       Supported formats:{" "}
-                      <code className="text-cyan-700 dark:text-cyan-300 font-mono">.txt</code> (requirements.txt),{" "}
-                      <code className="text-cyan-700 dark:text-cyan-300 font-mono">.json</code> (package.json),{" "}
-                      <code className="text-cyan-700 dark:text-cyan-300 font-mono">.xml</code> (pom.xml)
+                      <code className="text-accent-primary font-mono">.txt</code> (requirements.txt),{" "}
+                      <code className="text-accent-primary font-mono">.json</code> (package.json),{" "}
+                      <code className="text-accent-primary font-mono">.xml</code> (pom.xml)
                     </p>
-                    <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-center gap-3">
-                      <span className="text-[11px] text-slate-400">Looking for online files?</span>
+                    <div className="mt-4 pt-3 border-t border-line flex items-center justify-center gap-3">
+                      <span className="text-xs text-ink-secondary">Looking for online files?</span>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -704,7 +643,7 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
                           setInputMode("web");
                           openInBrowser("https://www.google.com");
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs transition cursor-pointer shadow-sm flex items-center gap-1.5"
+                        className="px-3.5 py-1.5 rounded-lg bg-accent-primary hover:bg-accent-secondary text-[var(--text-on-accent)] font-bold text-xs transition cursor-pointer shadow-card flex items-center gap-1.5"
                       >
                         <Globe className="w-3.5 h-3.5" />
                         Browse the Web ↗
@@ -717,50 +656,61 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
           )}
 
           {/* Format and Project Name */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Output Format Standard:</label>
-              <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="space-y-2 lg:col-span-7">
+              <label className="text-sm font-semibold text-ink-primary block">Output Format Standard:</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setFormat("cyclonedx")}
-                  className={`px-4 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                  className={`px-3.5 py-3 rounded-xl border text-sm font-semibold transition cursor-pointer ${
                     format === "cyclonedx"
-                      ? "bg-cyan-100 text-cyan-800 border-cyan-400 dark:bg-cyan-500/20 dark:text-cyan-300 dark:border-cyan-500 font-bold"
-                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                      ? "control-active"
+                      : "bg-app-main text-ink-secondary border-line hover:text-ink-primary hover:bg-app-elevated"
                   }`}
                 >
-                  CycloneDX v1.5 (OWASP)
+                  CycloneDX v1.5
                 </button>
                 <button
                   type="button"
                   onClick={() => setFormat("spdx")}
-                  className={`px-4 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                  className={`px-3.5 py-3 rounded-xl border text-sm font-semibold transition cursor-pointer ${
                     format === "spdx"
-                      ? "bg-cyan-100 text-cyan-800 border-cyan-400 dark:bg-cyan-500/20 dark:text-cyan-300 dark:border-cyan-500 font-bold"
-                      : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                      ? "control-active"
+                      : "bg-app-main text-ink-secondary border-line hover:text-ink-primary hover:bg-app-elevated"
                   }`}
                 >
-                  SPDX v2.3 (ISO)
+                  SPDX v2.3
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormat("swid")}
+                  className={`px-3.5 py-3 rounded-xl border text-sm font-semibold transition cursor-pointer ${
+                    format === "swid"
+                      ? "control-active"
+                      : "bg-app-main text-ink-secondary border-line hover:text-ink-primary hover:bg-app-elevated"
+                  }`}
+                >
+                  SWID (ISO 19770-2)
                 </button>
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Project / Artifact Name:</label>
+            <div className="space-y-2 lg:col-span-5">
+              <label className="text-sm font-semibold text-ink-primary block">Project / Artifact Name:</label>
               <input
                 type="text"
                 placeholder="e.g. backend-api or auth-service"
                 value={projectName}
                 onChange={(e) => setProjectName(e.target.value)}
-                className="w-full bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 rounded-xl px-4 py-2.5 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-cyan-500"
+                className="w-full bg-app-main text-sm text-ink-primary rounded-xl px-4 py-3 border border-line focus:outline-none focus:border-accent-primary focus:ring-2 focus:ring-accent-primary/20 placeholder:text-ink-muted"
               />
             </div>
           </div>
 
           {error && (
-            <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-rose-500 dark:text-rose-400 shrink-0" />
+            <div className="p-4 rounded-xl sev-badge-critical text-sm flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-severity-critical shrink-0" />
               <span>{error}</span>
             </div>
           )}
@@ -769,12 +719,12 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
             <button
               type="submit"
               disabled={loading || (inputMode === "upload" ? !file : !manifestText.trim())}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-semibold text-sm hover:from-cyan-400 hover:to-blue-500 transition shadow-lg shadow-cyan-500/20 disabled:opacity-50 cursor-pointer flex items-center gap-2"
+              className="px-6 py-3 rounded-xl btn-gradient text-[15px] shadow-card disabled:opacity-50 cursor-pointer flex items-center gap-2"
             >
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Parsing & Generating...
+                  Parsing &amp; Generating...
                 </>
               ) : (
                 "Generate & Store SBOM"
@@ -785,42 +735,42 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
 
         {/* Success Preview */}
         {result && (
-          <div className="p-6 rounded-2xl bg-white dark:bg-slate-900/90 border border-cyan-400/50 dark:border-cyan-500/40 space-y-4 animate-in fade-in shadow-md dark:shadow-none">
+          <div className="p-6 rounded-2xl bg-app-main border border-[var(--accent-border)] space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                <CheckCircle2 className="w-5 h-5 text-severity-success" />
+                <h3 className="text-lg font-bold text-ink-primary">
                   SBOM Generated Successfully: {result.name || projectName || "Artifact"}
                 </h3>
               </div>
-              <span className="text-xs font-bold text-cyan-600 dark:text-cyan-400 uppercase font-mono">
+              <span className="text-sm font-bold text-accent-primary uppercase font-mono">
                 {result.format}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <span className="text-slate-500 block text-[10px]">TOTAL COMPONENTS</span>
-                <span className="text-base font-bold text-slate-900 dark:text-white">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-sm font-mono">
+              <div className="p-3.5 rounded-xl bg-app-card border border-line min-w-0 overflow-hidden">
+                <span className="text-ink-secondary block text-xs mb-0.5">TOTAL COMPONENTS</span>
+                <span className="text-xl font-bold text-ink-primary tabular-nums">
                   {result.component_count ?? result.components?.length ?? 0}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <span className="text-slate-500 block text-[10px]">QUALITY SCORE</span>
-                <span className="text-base font-bold text-emerald-600 dark:text-emerald-400">
+              <div className="p-3.5 rounded-xl bg-app-card border border-line">
+                <span className="text-ink-secondary block text-xs mb-0.5">QUALITY SCORE</span>
+                <span className="text-xl font-bold text-severity-success tabular-nums">
                   {result.quality_score !== undefined ? `${result.quality_score}%` : "—"}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <span className="text-slate-500 block text-[10px]">MANIFEST TYPE</span>
-                <span className="text-slate-700 dark:text-slate-300">
+              <div className="p-3.5 rounded-xl bg-app-card border border-line">
+                <span className="text-ink-secondary block text-xs mb-0.5">MANIFEST TYPE</span>
+                <span className="text-ink-primary font-semibold">
                   {result.manifest_type || "unknown"}
                 </span>
               </div>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <span className="text-slate-500 block text-[10px]">POSTGRES RECORD ID</span>
+              <div className="p-3.5 rounded-xl bg-app-card border border-line">
+                <span className="text-ink-secondary block text-xs mb-0.5">RECORD ID</span>
                 <span
-                  className="text-slate-600 dark:text-slate-400 truncate block font-mono"
+                  className="text-ink-secondary truncate block font-mono"
                   title={result.sbom_id || result.id}
                 >
                   {result.sbom_id || result.id || "—"}
@@ -828,17 +778,26 @@ export const GenerateView: React.FC<GenerateViewProps> = ({ onSuccess, onNavigat
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+              {result.format === "swid" && (result.sbom_id || result.id) && (
+                <a
+                  href={`/api/v1/sbom/download/${result.sbom_id || result.id}?as_xml=true`}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-app-elevated hover:border-accent-primary text-sm font-medium text-ink-primary border border-line transition cursor-pointer"
+                >
+                  <Download className="w-4 h-4 text-accent-primary" />
+                  Download SWID XML
+                </a>
+              )}
               <button
                 onClick={downloadSBOM}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-transparent transition cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-app-elevated hover:border-accent-primary text-sm font-medium text-ink-primary border border-line transition cursor-pointer"
               >
-                <Download className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                <Download className="w-4 h-4 text-accent-primary" />
                 Download JSON
               </button>
               <button
                 onClick={() => onNavigateToScan(result.sbom_id || result.id)}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs transition shadow-lg shadow-rose-600/20 cursor-pointer"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl btn-gradient text-sm shadow-card cursor-pointer"
               >
                 <ShieldAlert className="w-4 h-4" />
                 Scan For Vulnerabilities

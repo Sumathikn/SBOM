@@ -49,12 +49,22 @@ class SBOMManager:
         sbom_b_id: Optional[str] = None,
     ) -> dict:
         """
-        Compare two SBOM dictionaries (CycloneDX or SPDX) and produce an advanced version drift analysis.
+        Compare two SBOM dictionaries (CycloneDX, SPDX, or SWID) and produce an advanced version drift analysis.
         Includes SemVer drift categorization (Major/Minor/Patch), breaking risks,
         direct vs transitive breakdown, and tree diff representation.
         """
-        raw_comps_a = sbom_a.get("components") or sbom_a.get("packages") or []
-        raw_comps_b = sbom_b.get("components") or sbom_b.get("packages") or []
+        raw_comps_a = (
+            sbom_a.get("components")
+            or sbom_a.get("packages")
+            or sbom_a.get("softwareIdentities")
+            or []
+        )
+        raw_comps_b = (
+            sbom_b.get("components")
+            or sbom_b.get("packages")
+            or sbom_b.get("softwareIdentities")
+            or []
+        )
 
         comps_a = {c["name"]: c for c in raw_comps_a}
         comps_b = {c["name"]: c for c in raw_comps_b}

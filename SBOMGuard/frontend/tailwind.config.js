@@ -8,31 +8,54 @@ export default {
   theme: {
     extend: {
       colors: {
-        dark: {
-          950: "#07090E",
-          900: "#0B0F19",
-          850: "#0F172A",
-          800: "#1E293B",
-          700: "#334155",
+        app: {
+          main: "var(--bg-main)",
+          sidebar: "var(--bg-sidebar)",
+          header: "var(--bg-header)",
+          card: "var(--bg-card)",
+          elevated: "var(--bg-elevated)",
+          "table-header": "var(--bg-table-header)",
+          "table-hover": "var(--bg-table-hover)",
         },
-        cyber: {
-          cyan: "#06B6D4",
-          blue: "#3B82F6",
-          purple: "#8B5CF6",
-          emerald: "#10B981",
-          rose: "#F43F5E",
-          amber: "#F59E0B",
+        accent: {
+          primary: "var(--accent-primary)",
+          secondary: "var(--accent-secondary)",
+        },
+        ink: {
+          primary: "var(--text-primary)",
+          secondary: "var(--text-secondary)",
+          muted: "var(--text-muted)",
+          "on-accent": "var(--text-on-accent)",
+        },
+        line: {
+          DEFAULT: "var(--border-color)",
+          subtle: "var(--border-subtle)",
+        },
+        severity: {
+          critical: "#F43F5E",
+          high: "#F97316",
+          medium: "#EAB308",
+          low: "#60A5FA",
+          success: "#34D399",
+          unknown: "#94A3B8",
         },
       },
       fontFamily: {
-        sans: ["'Plus Jakarta Sans'", "sans-serif"],
+        sans: ["'Inter'", "system-ui", "-apple-system", "sans-serif"],
         mono: ["'JetBrains Mono'", "monospace"],
       },
+      fontSize: {
+        xs: ["0.8125rem", { lineHeight: "1.25rem" }],     // 13px minimum
+        sm: ["0.9375rem", { lineHeight: "1.45rem" }],     // 15px body/table
+        base: ["1rem", { lineHeight: "1.6rem" }],         // 16px primary body
+        lg: ["1.25rem", { lineHeight: "1.75rem" }],       // 20px section titles
+        xl: ["1.375rem", { lineHeight: "1.9rem" }],       // 22px section titles
+        "2xl": ["1.75rem", { lineHeight: "2.2rem" }],     // 28px page titles
+        "3xl": ["1.875rem", { lineHeight: "2.35rem" }],   // 30px h1/metrics
+      },
       boxShadow: {
-        glass: "0 8px 32px 0 rgba(0, 0, 0, 0.37)",
-        glow: "0 0 25px -5px rgba(6, 182, 212, 0.4)",
-        "glow-rose": "0 0 25px -5px rgba(244, 63, 94, 0.4)",
-        "glow-purple": "0 0 25px -5px rgba(139, 92, 246, 0.4)",
+        panel: "var(--shadow-panel)",
+        card: "var(--shadow-card)",
       },
     },
   },

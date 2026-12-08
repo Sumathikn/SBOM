@@ -11,17 +11,14 @@ Please refer to the complete platform documentation and source code in the [`SBO
 - 📖 **Comprehensive Architecture & Deployment Guide**: [SBOMGuard/README.md](./SBOMGuard/README.md)
 - 📊 **Benchmark Performance & Accuracy Report**: [SBOMGuard/docs/BENCHMARK_REPORT.md](./SBOMGuard/docs/BENCHMARK_REPORT.md)
 - 🐳 **One-Command Docker Setup**: `docker compose up -d`
-- 🧪 **Test Suite**: 95 tests passing with 86% statement coverage (`pytest tests/`)
-- 📁 **Standardized Manifest Formats**: Python (`.txt`), Node.js (`.json`), Java (`.xml`)
+- 🧪 **Test Suite**: Unit, integration, format (CycloneDX, SPDX, SWID), API, and CLI tests (`pytest tests/`)
+- 📁 **Standardized Manifest & Output Formats**: Manifests `.txt`, `.json`, `.xml` → **CycloneDX v1.5**, **SPDX v2.3**, and **SWID (ISO/IEC 19770-2)** JSON/XML
 
 ---
 
 ## 📝 Recent Platform Enhancements
-1. **Manifest Standardization**: Standardized strictly on `.txt` (`requirements.txt`), `.json` (`package.json`), and `.xml` (`pom.xml`).
-2. **Browser Launcher**: Single horizontal bar on Generate SBOM with Chrome, Firefox, and Safari in matching teal block styling.
-3. **Vulnerability Scan Auto-Load & Search**: Auto-loads scans on mount, real-time search with instant `Enter` key execution.
-4. **Interactive Diff & Version Drift**: Real-time search with `Enter` key execution for Base and Target releases with auto-comparison.
-5. **Security Insights Module**: Dedicated dashboard for CISA KEV exploitation radar, FIRST EPSS probabilities, and risk metrics.
-6. **Remediation Center**: Simplified single "Apply Fix" flow, copyable CLI commands, and live syntax-highlighted git diff.
-7. **Cleaned Header & Navigation**: Removed database status pill from navbar and badge tags from sidebar items.
-8. **Universal Platform Neutrality**: Full platform independence with zero platform-specific references.
+1. **ISO/IEC 19770-2 SWID Support**: Full SWID JSON corpus tag and XML generation (`generate_swid`, `generate_swid_xml`), CLI `--format swid`, API export (`/api/v1/sbom/download/{id}?as_xml=true`), UI format selector, and Repository filtering across the platform.
+2. **Reliable Web Manifest Fetcher**: Supports repository root URLs (`https://github.com/owner/repo`), GitHub/GitLab `/blob/` URLs, and raw links using `certifi`-backed TLS verification, `Enter`-key submission, and HTML-response validation.
+3. **Dark Teal-Navy & Crisp Light UI**: High-contrast dark teal-navy theme (`#062634`) and high-contrast light theme with unmistakable active selection styling (`.control-active`), custom vector SVG logo, responsive card layouts, and cross-platform Command Palette (`Ctrl+K`, `Cmd+K`, `/`).
+4. **Streamlined Navigation**: Manual push-layout collapsible sidebar (`w-[68px]` ↔ `w-[268px]`), clean top bar, and distraction-free module views across Dashboard, Generate SBOM, Repository, Vulnerability Scan, Diff & Version Drift, Security Insights, and Remediation Center.
+5. **Universal Platform Neutrality**: Full cross-platform shortcut support and clean platform-neutral documentation.
