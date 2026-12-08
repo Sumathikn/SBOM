@@ -26,6 +26,7 @@ class Severity(str, Enum):
 class SBOMFormat(str, Enum):
     CYCLONEDX = "cyclonedx"
     SPDX = "spdx"
+    SWID = "swid"
 
 
 class ManifestType(str, Enum):
@@ -74,7 +75,7 @@ class Component(BaseModel):
 class Vulnerability(BaseModel):
     """Represents a discovered vulnerability."""
     id: str                             # CVE-2024-XXXX or GHSA-XXXX
-    source: str                         # nvd, osv, github
+    source: str = "osv"                 # nvd, osv, github
     title: str = ""
     description: str = ""
     severity: Severity = Severity.NONE
@@ -84,9 +85,13 @@ class Vulnerability(BaseModel):
     epss_percentile: float = 0.0
     cwe_ids: list[str] = Field(default_factory=list)
     affected_component: str = ""
+    package_name: str = ""
     affected_versions: str = ""
+    installed_version: str = ""
     fixed_version: Optional[str] = None
+    fixed_versions: list[str] = Field(default_factory=list)
     references: list[str] = Field(default_factory=list)
+    aliases: list[str] = Field(default_factory=list)
     published_date: Optional[str] = None
     last_modified: Optional[str] = None
     exploit_available: bool = False
@@ -99,6 +104,7 @@ class RiskAssessment(BaseModel):
     """Risk assessment result for a single component."""
     component_name: str
     component_version: str
+    ecosystem: str = "unknown"          # Package ecosystem (pypi, npm, maven, go, rubygems)
     risk_level: RiskLevel = RiskLevel.INFO
     risk_score: float = 0.0             # 0-100 composite score
     vulnerability_count: int = 0

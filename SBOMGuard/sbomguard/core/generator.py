@@ -1,7 +1,7 @@
 """
 SBOMGuard — SBOM Generation Engine
 Orchestrates manifest parsing, component extraction, quality scoring,
-and SBOM output in CycloneDX/SPDX formats.
+and SBOM output in CycloneDX, SPDX, and ISO/IEC 19770-2 SWID formats.
 """
 
 import json
@@ -12,6 +12,7 @@ from sbomguard.models import SBOM, Component, ManifestType, SBOMFormat
 from sbomguard.core.parser import detect_manifest_type, parse_manifest
 from sbomguard.core.formats.cyclonedx import generate_cyclonedx
 from sbomguard.core.formats.spdx import generate_spdx
+from sbomguard.core.formats.swid import generate_swid
 from sbomguard.database import save_sbom
 from config.settings import SBOM_STORAGE_DIR
 
@@ -42,7 +43,7 @@ class SBOMGenerator:
         Args:
             content: Raw text content of the manifest file.
             filename: Original filename (for type detection).
-            output_format: 'cyclonedx' or 'spdx'.
+            output_format: 'cyclonedx', 'spdx', or 'swid'.
             project_name: Optional project name.
 
         Returns:
@@ -54,7 +55,7 @@ class SBOMGenerator:
         if manifest_type is None:
             raise ValueError(
                 f"Unsupported manifest file: '{filename}'. "
-                f"Supported: requirements.txt, package.json, pom.xml, go.mod, Gemfile.lock"
+                f"Supported: requirements.txt, package.json, pom.xml"
             )
 
         # 2. Parse components
@@ -63,7 +64,17 @@ class SBOMGenerator:
             raise ValueError(f"No components found in '{filename}'. Is the file empty?")
 
         # 3. Build SBOM model
-        fmt = SBOMFormat.SPDX if output_format.lower() == "spdx" else SBOMFormat.CYCLONEDX
+        normalized_fmt = (output_format or "cyclonedx").strip().lower()
+        format_map = {
+            "cyclonedx": SBOMFormat.CYCLONEDX,
+            "spdx": SBOMFormat.SPDX,
+            "swid": SBOMFormat.SWID,
+        }
+        if normalized_fmt not in format_map:
+            raise ValueError(
+                f"Unsupported SBOM format: '{output_format}'. Supported: cyclonedx, spdx, swid"
+            )
+        fmt = format_map[normalized_fmt]
         sbom_name = project_name or Path(filename).stem
 
         sbom = SBOM(
@@ -79,10 +90,12 @@ class SBOMGenerator:
         sbom.quality_score = self._calculate_quality(sbom)
 
         # 5. Generate formatted document
-        if fmt == SBOMFormat.CYCLONEDX:
-            document = generate_cyclonedx(sbom)
-        else:
-            document = generate_spdx(sbom)
+        generators = {
+            SBOMFormat.CYCLONEDX: generate_cyclonedx,
+            SBOMFormat.SPDX: generate_spdx,
+            SBOMFormat.SWID: generate_swid,
+        }
+        document = generators[fmt](sbom)
 
         # 6. Save to database
         sbom_dict = sbom.model_dump()

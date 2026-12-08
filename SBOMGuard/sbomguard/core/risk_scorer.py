@@ -82,6 +82,7 @@ class RiskScorer:
         return RiskAssessment(
             component_name=component["name"],
             component_version=component["version"],
+            ecosystem=component.get("ecosystem", "unknown") or "unknown",
             risk_level=risk_level,
             risk_score=round(risk_score, 1),
             vulnerability_count=len(vulns),
@@ -244,13 +245,19 @@ class RiskScorer:
                 f"to fix {len(fixed_versions)} critical/high vulnerability(ies)."
             )
 
+        kev_vulns = [v for v in vulns if getattr(v, "in_kev", False)]
+        if kev_vulns:
+            lines.append(
+                f"🚨 CISA KEV ACTIVE THREAT: {len(kev_vulns)} vulnerability(ies) in CISA Known Exploited Vulnerabilities catalog! Prioritize immediate remediation."
+            )
+
         if risk_level in (RiskLevel.CRITICAL, RiskLevel.HIGH):
             lines.append(
                 f"🔴 PRIORITY: Immediate action required. "
                 f"{component_name}@{component_version} has {len(vulns)} known vulnerability(ies)."
             )
 
-            exploit_vulns = [v for v in vulns if v.exploit_available]
+            exploit_vulns = [v for v in vulns if v.exploit_available or getattr(v, "in_kev", False)]
             if exploit_vulns:
                 lines.append(
                     f"🚨 EXPLOIT AVAILABLE for {len(exploit_vulns)} vulnerability(ies). "
